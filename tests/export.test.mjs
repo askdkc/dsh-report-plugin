@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import vm from 'node:vm'
+
+const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+function exportChat(sections, language = 'en', format = 'html') {
+  const context = vm.createContext({
+    sections, language, format, URL,
+    document: { documentElement: { lang: language } },
+    window: { __ModuleLoader__: { load() {} } },
+  })
+  vm.runInContext(client, context)
+  return vm.runInContext(`(format === 'md' ? buildMarkdown : buildDocument)(
+    { sections, sites: [], sources: 0 },
+    (key, vars = {}) => ({ en, ja, zh }[language][key]).replace(/[{](\\w+)[}]/g, (_, name) => vars[name]),
+    language)`, context, { timeout: 1000 })
+}
+
+test('the standalone chat pairs each literal prompt with its full formatted reply in turn order', () => {
+  const html = exportChat([
+    { topic: 'Why <now>?', report: 'First paragraph.\n\n## Timing\n\nSee [source](https://example.com/a).',
+      document: { title: 'Timing', headings: [{ level: 2, text: 'Timing' }] } },
+    { topic: 'Next question?', report: 'A plain reply.' },
+  ])
+  const body = html.slice(html.indexOf('<body>'))
+  assert.match(body, /You[\s\S]+Why &lt;now&gt;\?[\s\S]+Assistant[\s\S]+First paragraph\.[\s\S]+<h\d(?: id="[^"]+")?>Timing<\/h\d>[\s\S]+ref-1-1[\s\S]+Next question\?[\s\S]+A plain reply\./)
+  assert.equal(body.split('Next question?').length - 1, 1)
+})
+
+test('ordinary pipe-prefixed lines render alongside tables and fenced code', () => {
+  const html = exportChat([{ topic: '表を表示', report: '| ordinary text\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```html\n<b>\n```' }], 'ja')
+  assert.match(html, /あなた[\s\S]+アシスタント[\s\S]+\| ordinary text[\s\S]+<table>[\s\S]+&lt;b&gt;/)
+})
+
+test('link labels keep inline formatting and references keep the original URL', () => {
+  const url = 'https://example.com/**guide**?page=1&lang=en'
+  const html = exportChat([{ topic: '引用', report: '[`Guide`](' + url + ') and [**again**](' + url + ')' }], 'zh')
+  const body = html.slice(html.indexOf('<body>'))
+  assert.match(body, /你[\s\S]+助手/)
+  assert.ok(body.includes('href="https://example.com/**guide**?page=1&amp;lang=en"'))
+  assert.match(body, /<code>Guide<\/code><sup>1<\/sup>/)
+  assert.match(body, /<strong>again<\/strong><sup>1<\/sup>/)
+  assert.equal(body.match(/id="ref-1-/g)?.length, 1)
+})
+
+test('source details keep citation titles with their destinations outside the report header', () => {
+  const html = exportChat([{ topic: '比較してください', report: '## 最近の使い方\n\n- **通信**: [解説 A](https://example.org/a)\n- **交通**: [解説 B](https://example.org/b)\n\n> 観察と推論を区別する。\n\n---\n\n次の節。' }], 'ja')
+  const body = html.slice(html.indexOf('<body>'))
+  assert.match(body, /<details class="wsr_sources"[\s\S]+<summary>[\s\S]+<li id="ref-1-1">[\s\S]+解説 A[\s\S]+example\.org/)
+  assert.match(body, /<blockquote><p>観察と推論を区別する。<\/p><\/blockquote>/)
+  assert.match(body, /<hr\s*\/?\s*>/)
+})
+
+test('an outline link jumps to the corresponding heading even with identical headings in another turn', () => {
+  const section = { topic: 'Compare', report: '## First\n\n### Details', document: { headings: [{ level: 2, text: 'First' }, { level: 3, text: 'Details' }] } }
+  const html = exportChat([section, section])
+  for (const turn of [1, 2]) {
+    for (const heading of [1, 2]) {
+      const id = `section-${turn}-${heading}`
+      assert.ok(html.includes(`href="#${id}"`))
+      assert.equal(html.split(`id="${id}"`).length - 1, 1)
+    }
+  }
+})
+
+test('Markdown download preserves the original reply and includes consulted sources', () => {
+  const reply = '## Notes\n\n- **bold** and *italic*\n  - nested\n\n```js\nlet value = 1\n```'
+  const md = exportChat([{ topic: 'Question?\nNext line?', report: reply, entries: [
+    { sources: [{ url: 'https://example.org/sample', title: 'Example' }] },
+  ] }], 'en', 'md')
+  assert.ok(md.startsWith('# Web activity report'))
+  assert.ok(md.includes('> Question?\n> Next line?'))
+  assert.ok(md.includes(reply))
+  assert.ok(md.includes('https://example.org/sample'))
+})
+
+test('emphasis and strikethrough are typeset outside code in HTML and print', () => {
+  const html = exportChat([{ topic: 'Style', report: '*one* and ~~two~~ and `*literal*`' }])
+  assert.match(html, /<em>one<\/em> and <del>two<\/del> and <code>\*literal\*<\/code>/)
+})

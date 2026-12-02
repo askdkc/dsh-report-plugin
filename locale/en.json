@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web activity report",
+    "description": "Turns this Session's web research into a document you can read on its own: a title, a contents list, the agent's written report, and numbered references. Keeps every report in the Session and exports the whole set as a standalone HTML file."
+  }
+}
