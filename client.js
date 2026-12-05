@@ -88,6 +88,24 @@ const cls = {
 
 /* Applied to the host's semantic Markdown and to the standalone answer. */
 const ANSWER_STYLE = `
+.wsr_flow, .wsr_wait { border: 1px solid var(--wsr-line); border-radius: 1em; padding: 1em; margin-block: 1.4em; break-inside: avoid; container-type: inline-size; }
+.wsr_flow > div + div, .wsr_totals { border-top: 1px solid var(--wsr-line); margin-top: 1em; padding-top: 1em; }
+.wsr_answer .wsr_flow ol { display: flex; list-style: none; padding: 0; gap: 1.4em; margin: .65em 0 0; }
+.wsr_answer .wsr_flow li { position: relative; flex: 1 1 0; min-width: 0; background: var(--wsr-soft); border: 1px solid transparent; border-radius: .55em; text-align: center; padding: .45em; margin: 0; }
+.wsr_flow li + li::before { content: '→'; position: absolute; right: 100%; width: 1.4em; }
+.wsr_answer .wsr_flow .wsr_highlight { border-color: #38936a; background: transparent; }
+.wsr_answer .wsr_flow > div:nth-child(2n) .wsr_highlight { border-color: #be791e; }
+.wsr_wait label { display: block; margin-top: 1em; }
+.wsr_wait label span { float: right; }
+.wsr_wait input { display: block; width: 100%; margin: .3em 0 0; min-height: 28px; accent-color: var(--wsr-ink); }
+.wsr_totals { display: flex; flex-wrap: wrap; gap: .8em; }
+.wsr_totals > div { flex: 1 1 10em; }
+.wsr_totals output { display: block; font-size: 1.8em; font-weight: 650; font-variant-numeric: tabular-nums; }
+@container (max-width: 23em) {
+  .wsr_answer .wsr_flow ol { flex-direction: column; gap: 1.3em; }
+  .wsr_flow li + li::before { content: '↓'; right: calc(50% - .7em); bottom: 100%; line-height: 1.3; }
+}
+@media print { .wsr_wait input { display: none; } }
 .wsr_answer { min-width: 0; max-inline-size: 70ch; margin-inline: auto; overflow-wrap: anywhere; }
 .wsr_answer:is(:lang(ja), :lang(zh)) { max-inline-size: 40em; line-break: strict; }
 .wsr_answer, .wsr_answer > div:first-child {
@@ -214,6 +232,15 @@ ${ANSWER_STYLE}
 
 const en = {
   'tab.title': 'Web activity report',
+  'wait.title': 'Estimated additional wait',
+  'wait.checks': 'Checks per day',
+  'wait.seconds': 'Wait per check',
+  'wait.times': ' checks',
+  'wait.sec': ' s',
+  'wait.daily': 'Daily wait',
+  'wait.annual': 'Annual wait ({days} working days)',
+  'wait.min': ' min',
+  'wait.hr': ' h',
   'guide.title': 'Web activity report',
   'guide.description': 'Read what this Session searched, fetched and browsed as one report',
   'header.open': 'Open the web activity report',
@@ -252,6 +279,15 @@ const en = {
 
 const zh = {
   'tab.title': '网络活动报告',
+  'wait.title': '额外等待时间估算',
+  'wait.checks': '每天检查次数',
+  'wait.seconds': '每次额外等待时间',
+  'wait.times': '次',
+  'wait.sec': '秒',
+  'wait.daily': '每天等待时间',
+  'wait.annual': '全年等待时间（{days} 个工作日）',
+  'wait.min': '分钟',
+  'wait.hr': '小时',
   'guide.title': '网络活动报告',
   'guide.description': '把本次会话的搜索、抓取与浏览器操作汇成一份报告来阅读',
   'header.open': '打开网络活动报告',
@@ -290,6 +326,15 @@ const zh = {
 
 const ja = {
   'tab.title': 'ウェブ活動レポート',
+  'wait.title': 'コンパイルによる追加待ち時間の試算',
+  'wait.checks': '1日の動作確認回数',
+  'wait.seconds': '1回あたりの追加待ち時間',
+  'wait.times': '回',
+  'wait.sec': '秒',
+  'wait.daily': '1日の待ち時間',
+  'wait.annual': '年間の待ち時間（{days}日稼働）',
+  'wait.min': '分',
+  'wait.hr': '時間',
   'guide.title': 'ウェブ活動レポート',
   'guide.description': 'このセッションの検索・取得・ブラウザ操作をまとめて読む',
   'header.open': 'ウェブ活動レポートを開く',
@@ -363,6 +408,71 @@ function escapeHtml(text) {
     .replace(/</gu, '&lt;')
     .replace(/>/gu, '&gt;')
     .replace(/"/gu, '&quot;')
+}
+
+// Only complete, top-level widget fences are interpreted. Keep surrounding
+// Markdown together for the host renderer, including ordinary code examples.
+function reportParts(markdown, t) {
+  const parts = []
+  const fences = /^ {0,3}(`{3,}|~{3,})([^\n]*)\n/gm
+  let start = 0
+  for (let open; (open = fences.exec(markdown));) {
+    const marker = open[1]
+    const close = new RegExp('^ {0,3}' + marker[0] + '{' + marker.length + ',}[ \\t]*\\r?$', 'gm')
+    close.lastIndex = fences.lastIndex
+    const end = close.exec(markdown)
+    if (!end) break
+    const language = open[2].trim()
+    if (language === 'wsr-workflow' || language === 'wsr-wait') {
+      const html = widgetHtml(language, markdown.slice(fences.lastIndex, end.index), t)
+      if (html) {
+        if (start < open.index) parts.push({ text: markdown.slice(start, open.index) })
+        parts.push({ html })
+        start = close.lastIndex
+      }
+    }
+    fences.lastIndex = close.lastIndex
+  }
+  if (!parts.length || start < markdown.length) parts.push({ text: markdown.slice(start) })
+  return parts
+}
+
+function waitTotals(checks, seconds, days) {
+  const dailySeconds = checks * seconds
+  return [(dailySeconds / 60).toFixed(1), (dailySeconds * days / 3600).toFixed(1)]
+}
+
+function updateWait(event) {
+  const field = event.target
+  const card = field.closest('.wsr_wait')
+  if (!card || field.type !== 'range') return
+  const [checks, seconds] = card.querySelectorAll('input')
+  field.closest('label').querySelector('b').textContent = field.value
+  const totals = waitTotals(checks.value, seconds.value, card.dataset.days)
+  card.querySelectorAll('output span').forEach((value, index) => { value.textContent = totals[index] })
+}
+
+function widgetHtml(language, source, t) {
+  let data
+  try { data = JSON.parse(source) } catch { return null }
+  if (language === 'wsr-workflow') {
+    if (!Array.isArray(data) || !data.length || !data.every(row =>
+      typeof row?.label === 'string' && Array.isArray(row.steps) && row.steps.length &&
+      row.steps.every(step => typeof step === 'string'))) return null
+    return '<div class="wsr_flow">' + data.map(row =>
+      `<div><strong>${escapeHtml(row.label)}</strong><ol>${row.steps.map((step, i) =>
+        `<li${row.highlight === i + 1 ? ' class="wsr_highlight"' : ''}>${escapeHtml(step)}</li>`).join('')}</ol></div>`).join('') + '</div>'
+  }
+  const valid = (value, max) => Number.isInteger(value) && value >= 0 && value <= max
+  if (!data || !valid(data.checks, 500) || !valid(data.seconds, 60) || !valid(data.days, 366)) return null
+  const label = key => escapeHtml(t('wait.' + key, { days: String(data.days) }))
+  const slider = (key, value, max, unit) =>
+    `<label>${label(key)}<span><b>${value}</b>${label(unit)}</span><input type="range" min="0" max="${max}" value="${value}"></label>`
+  const [daily, annual] = waitTotals(data.checks, data.seconds, data.days)
+  return `<div class="wsr_wait" data-days="${data.days}"><strong>${label('title')}</strong>
+    ${slider('checks', data.checks, 500, 'times')}${slider('seconds', data.seconds, 60, 'sec')}
+    <div class="wsr_totals"><div>${label('daily')}<output><span>${daily}</span>${label('min')}</output></div>
+    <div>${label('annual')}<output><span>${annual}</span>${label('hr')}</output></div></div></div>`
 }
 
 /**
@@ -579,7 +689,7 @@ function contentsHtml(headings, t) {
 function exportSection(section, index, t) {
   resetCitations()
   const outline = []
-  const body = markdownToHtml(section.report, index + 1, outline)
+  const body = reportParts(section.report, t).map(part => part.html ?? markdownToHtml(part.text, index + 1, outline)).join('\n')
   const when = typeof section.at === 'number' ? formatWhen(section.at) : undefined
   return `<article class="exchange">
     <div class="user-message"><p class="speaker">${escapeHtml(t('report.user'))}</p><p class="bubble" dir="auto">${escapeHtml(section.topic)}</p></div>
@@ -734,6 +844,9 @@ ${actions}
 ${sections}
 ${sites}
 </main>
+${!forPrint && sections.includes('class="wsr_wait"') ? `<script>${waitTotals}
+${updateWait}
+document.addEventListener('input', updateWait)</script>` : ''}
 </body>
 </html>
 `
@@ -868,7 +981,9 @@ function createPlugin(require) {
           type: 'button', className: cls.readButton, onClick: onRead, title: t('report.read'),
         }, t('report.read'))),
       h('div', { className: `wsr_answer ${expanded ? cls.readerProse : cls.prose}` },
-        h(MarkdownText, { text: section.report, labels: markdownLabels(t) })),
+        ...reportParts(section.report, t).map((part, key) => part.html
+          ? h('div', { key, onInput: updateWait, dangerouslySetInnerHTML: { __html: part.html } })
+          : h(MarkdownText, { key, text: part.text, labels: markdownLabels(t) }))),
       h(SourceList, { entries: section.entries, citations: section.document?.citations ?? [], t }))
   }
 

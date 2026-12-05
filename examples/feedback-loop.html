@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ウェブ活動レポート</title>
+<style>
+:root {
+  --wsr-ink: var(--ink); --wsr-secondary: var(--muted); --wsr-line: var(--line); --wsr-soft: var(--soft); --wsr-edge: var(--mark);
+  color-scheme: light dark;
+  --ink: #202123; --muted: #56595c; --paper: #fff; --soft: #f1f1f2;
+  --line: #dedee0; --accent: #343638; --mark: #292a2c; --mark-ink: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #f1f1f2; --muted: #c0c0c2; --paper: #212121; --soft: #343436;
+    --line: #424245; --accent: #d9d9db; --mark: #e8e8e9; --mark-ink: #242426; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.7 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+main { max-width: 48rem; margin: auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem) 5rem; }
+.session { border-bottom: 1px solid var(--line); padding-bottom: 1.1rem; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.3; letter-spacing: -.025em; text-wrap: pretty; }
+h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2rem); }
+.summary, .sites, .dateline, .speaker, .ref-url { color: var(--muted); font-size: .8125rem; }
+.summary { margin: .25rem 0 0; }
+.sites { margin: .6rem 0 0; }
+.site { display: inline-block; margin: .15rem .25rem .15rem 0; padding: .05rem .55rem; border-radius: 1rem; background: var(--soft); }
+.exchange { margin-top: clamp(2rem, 6vw, 3.5rem); }
+.user-message { width: fit-content; max-width: 85%; margin-inline-start: auto; }
+.speaker { margin: 0 .35rem .3rem; text-align: end; font-weight: 600; }
+.bubble { margin: 0; border-radius: 1.4rem; background: var(--soft); padding: .65rem 1.15rem; white-space: pre-wrap; }
+.reply { margin-top: 1.75rem; }
+.byline { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .875rem; }
+.assistant-mark { display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--mark); }
+.assistant-mark::before { content: ""; width: .67rem; height: .49rem; border: 1.5px solid var(--mark-ink); border-radius: .22rem .22rem .22rem 0; }
+.dateline { margin-inline-start: .25rem; }
+.prose { margin-top: .9rem; }
+.prose > * { margin: 0 0 1em; }
+.prose :is(h2,h3,h4,h5,h6) { margin: 1.3em 0 .5em; }
+.prose > :first-child { margin-top: 0; }
+h2 { font-size: 1.4rem; } h3 { font-size: 1.12rem; }
+ol, ul { padding-inline-start: 1.55rem; }
+li + li { margin-top: .3rem; }
+a { color: var(--accent); text-underline-offset: .18em; }
+sup { margin-inline-start: .12rem; font-size: .7em; }
+pre, code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+code { background: var(--soft); border-radius: .3rem; padding: .12em .32em; font-size: .88em; }
+pre { background: var(--soft); padding: 1rem; border-radius: .8rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92em; }
+td, th { padding: .5em .75em; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { background: var(--soft); }
+.contents { margin-top: .7rem; color: var(--muted); font-size: .875rem; }
+.contents summary { width: fit-content; cursor: pointer; padding: .25rem .8rem; border: 1px solid var(--line); border-radius: 1rem; }
+.contents ol { margin: .35rem 0; }
+.contents li[data-level="3"] { margin-inline-start: .6rem; }
+.contents li[data-level="4"] { margin-inline-start: 1.2rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.document-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+.document-actions > * { display: inline-flex; align-items: center; box-sizing: border-box; padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: 550 .82rem/1.45 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.document-actions button { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.wsr_flow, .wsr_wait { border: 1px solid var(--wsr-line); border-radius: 1em; padding: 1em; margin-block: 1.4em; break-inside: avoid; container-type: inline-size; }
+.wsr_flow > div + div, .wsr_totals { border-top: 1px solid var(--wsr-line); margin-top: 1em; padding-top: 1em; }
+.wsr_answer .wsr_flow ol { display: flex; list-style: none; padding: 0; gap: 1.4em; margin: .65em 0 0; }
+.wsr_answer .wsr_flow li { position: relative; flex: 1 1 0; min-width: 0; background: var(--wsr-soft); border: 1px solid transparent; border-radius: .55em; text-align: center; padding: .45em; margin: 0; }
+.wsr_flow li + li::before { content: '→'; position: absolute; right: 100%; width: 1.4em; }
+.wsr_answer .wsr_flow .wsr_highlight { border-color: #38936a; background: transparent; }
+.wsr_answer .wsr_flow > div:nth-child(2n) .wsr_highlight { border-color: #be791e; }
+.wsr_wait label { display: block; margin-top: 1em; }
+.wsr_wait label span { float: right; }
+.wsr_wait input { display: block; width: 100%; margin: .3em 0 0; min-height: 28px; accent-color: var(--wsr-ink); }
+.wsr_totals { display: flex; flex-wrap: wrap; gap: .8em; }
+.wsr_totals > div { flex: 1 1 10em; }
+.wsr_totals output { display: block; font-size: 1.8em; font-weight: 650; font-variant-numeric: tabular-nums; }
+@container (max-width: 23em) {
+  .wsr_answer .wsr_flow ol { flex-direction: column; gap: 1.3em; }
+  .wsr_flow li + li::before { content: '↓'; right: calc(50% - .7em); bottom: 100%; line-height: 1.3; }
+}
+@media print { .wsr_wait input { display: none; } }
+.wsr_answer { min-width: 0; max-inline-size: 70ch; margin-inline: auto; overflow-wrap: anywhere; }
+.wsr_answer:is(:lang(ja), :lang(zh)) { max-inline-size: 40em; line-break: strict; }
+.wsr_answer, .wsr_answer > div:first-child {
+  color: var(--wsr-ink);
+  font: 400 1rem/1.8 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+}
+.wsr_answer :is(h1,h2,h3,h4,h5,h6) { color: var(--wsr-ink); font-family: inherit; text-wrap: pretty; }
+.wsr_answer :is(h1,h2) { margin: 1.7em 0 .65em; font-size: 1.5em; font-weight: 700; line-height: 1.35; letter-spacing: -.025em; }
+.wsr_answer :is(h3,h4) { margin: 1.45em 0 .5em; font-size: 1.16em; font-weight: 650; line-height: 1.45; }
+.wsr_answer > :is(h1,h2):first-child, .wsr_answer > div > :is(h1,h2):first-child { margin-top: 0; }
+.wsr_answer :is(p,ul,ol) { margin-block: .9em; }
+.wsr_answer :is(ul,ol) { padding-inline-start: 1.55em; }
+.wsr_answer li + li { margin-top: .5em; }
+.wsr_answer strong { font-weight: 650; }
+.wsr_answer blockquote { margin: 1.25em 0; padding: .25em 1.05em; border: 0; border-inline-start: 3px solid var(--wsr-line); color: var(--wsr-secondary); }
+.wsr_answer blockquote p { margin: .25em 0; }
+.wsr_answer hr { margin: 2em 0; border: 0; height: 1px; background: var(--wsr-line); }
+/* Give each cited example the full reading measure, in the author's order. */
+.wsr_answer ul:has(> li > strong:first-child):has(> li a[target="_blank"]) {
+  margin-block: 1.1em; padding-inline-start: 1.45em;
+}
+.wsr_answer ul:has(> li > strong:first-child):has(> li a[target="_blank"]) > li + li { margin-block-start: .8em; }
+.wsr_answer a[target="_blank"]:not(:has(img)) {
+  display: inline; margin-inline: .1em; padding: .18em .6em; border: 0; border-radius: 1em;
+  background: var(--wsr-soft); color: var(--wsr-secondary);
+  font: inherit; font-size: .9em; font-weight: 520; text-decoration: none;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.wsr_answer a sup { font-size: .82em; }
+.wsr_answer a[target="_blank"] > svg { display: none; }
+.wsr_answer a[target="_blank"]:hover { color: var(--wsr-ink); text-decoration: underline; text-underline-offset: .15em; }
+.wsr_answer a:focus-visible, .wsr_sources :is(a,summary):focus-visible { outline: 2px solid var(--wsr-edge); outline-offset: 2px; }
+.wsr_sources { margin-block: 1.2em; color: var(--wsr-ink); }
+.wsr_sources > summary { display: list-item; width: fit-content; cursor: pointer; padding: .4em .85em;
+  border: 1px solid var(--wsr-line); border-radius: 999px; font: 600 13px/1.5 system-ui, sans-serif; }
+.wsr_sources[open] > summary { background: var(--wsr-soft); }
+.wsr_sources > ol { margin: .7em 0 0; padding: 0; list-style-position: inside; }
+.wsr_sources > ol > li { margin: 0; padding: .6em .2em; border-bottom: 1px solid var(--wsr-line); font-size: 14px; }
+.wsr_sources li::marker { font-size: .84em; color: var(--wsr-secondary); }
+.wsr_sources li a { color: var(--wsr-ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.wsr_sources li a:hover { text-decoration: underline; }
+.wsr_sources li small { display: block; color: var(--wsr-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.wsr_sources li p { margin: .25em 0 0; font-size: 13px; overflow-wrap: anywhere; }
+
+@page {
+  size: A4; margin: 17mm 19mm 20mm;
+  @bottom-right { content: counter(page) " / " counter(pages); color: #56595c; font: 9pt system-ui, sans-serif; }
+}
+@media print {
+  :root { color-scheme: light; --paper: #fff; --ink: #202123; --muted: #515256; --line: #c9cbcd; --soft: #f4f4f4; --mark: #252525; --mark-ink: #fff; }
+  body, .wsr_answer, .wsr_answer > div:first-child { font-size: 11.25pt; line-height: 1.65; }
+  main { max-width: none; padding: 0; }
+  .document-actions, .contents, .sites, .assistant-mark { display: none; }
+  .session { padding-bottom: 3mm; border-bottom: 1.25pt solid var(--ink); }
+  .session h1 { font-size: 20pt; }
+  .exchange { margin-top: 7mm; }
+  .user-message { max-width: none; margin: 0; padding-inline-start: 3mm; border-inline-start: 2pt solid var(--line); }
+  .speaker { text-align: start; margin: 0; }
+  .bubble { padding: 0; background: none; }
+  .reply { margin-top: 5mm; }
+  .byline, .user-message, .wsr_sources summary, h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+  .wsr_answer, .wsr_answer:is(:lang(ja), :lang(zh)) { max-inline-size: none; }
+  .wsr_answer :is(h1,h2) { margin-top: 1.15em; font-size: 15pt; }
+  .wsr_answer a[target="_blank"]:not(:has(img)) { padding: 0; color: var(--ink); background: none; }
+  p, li { orphans: 3; widows: 3; }
+  .table-scroll, pre { overflow: visible; }
+  table { table-layout: fixed; } thead { display: table-header-group; }
+  pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  tr, .wsr_sources li { break-inside: avoid; }
+  .wsr_sources { margin-top: 5mm; }
+  .wsr_sources::details-content { display: contents; content-visibility: visible; }
+  .wsr_sources > summary { display: block; padding: 0; border: 0; border-radius: 0; font-size: 11pt; background: none; }
+  .wsr_sources > ol { column-width: 64mm; column-gap: 8mm; }
+  .wsr_sources > ol > li { padding: 1.5mm 0; font-size: 10pt; }
+  .wsr_sources[open] > summary { background: transparent; }
+  .wsr_sources li small, .wsr_sources li p { font-size: 9pt; }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="session">
+<h1>ウェブ活動レポート</h1>
+<p class="summary">レポート 1 件・参照ページ 0 件</p>
+<div class="document-actions">
+    <a download="web-search-report.md" href="data:text/markdown;charset=utf-8,%23%20%E3%82%A6%E3%82%A7%E3%83%96%E6%B4%BB%E5%8B%95%E3%83%AC%E3%83%9D%E3%83%BC%E3%83%88%0A%0A%23%23%20%E3%81%82%E3%81%AA%E3%81%9F%0A%0A%3E%20%E3%83%93%E3%83%AB%E3%83%89%E3%81%AE%E5%BE%85%E3%81%A1%E6%99%82%E9%96%93%E3%81%AF%E3%80%81%E9%96%8B%E7%99%BA%E3%81%AB%E3%81%A9%E3%82%8C%E3%81%8F%E3%82%89%E3%81%84%E5%BD%B1%E9%9F%BF%E3%81%99%E3%82%8B%EF%BC%9F%0A%0A%23%23%20%E3%82%A2%E3%82%B7%E3%82%B9%E3%82%BF%E3%83%B3%E3%83%88%0A%0A%23%23%201.%20%E5%AE%9F%E8%A1%8C%E9%80%9F%E5%BA%A6%E3%81%A8%E9%96%8B%E7%99%BA%E9%80%9F%E5%BA%A6%E3%81%AF%E5%88%A5%E7%89%A9%0A%0APHP%E3%81%A7Laravel%E3%82%92%E4%BD%BF%E3%81%86%E3%81%A8%E3%80%81%E3%82%B3%E3%83%BC%E3%83%89%E3%82%92%E4%BF%9D%E5%AD%98%E3%81%97%E3%81%A6%E3%83%96%E3%83%A9%E3%82%A6%E3%82%B6%E3%82%92%E5%86%8D%E8%AA%AD%E3%81%BF%E8%BE%BC%E3%81%BF%E3%81%99%E3%82%8B%E3%81%A0%E3%81%91%E3%81%A7%E5%A4%89%E6%9B%B4%E3%82%92%E7%A2%BA%E3%81%8B%E3%82%81%E3%82%89%E3%82%8C%E3%82%8B%E3%81%93%E3%81%A8%E3%81%8C%E5%A4%9A%E3%81%84%E3%80%82%0A%0A%60%60%60wsr-workflow%0A%5B%0A%20%20%7B%22label%22%3A%22Laravel%20%2F%20PHP%22%2C%22steps%22%3A%5B%22%E3%82%B3%E3%83%BC%E3%83%89%E5%A4%89%E6%9B%B4%22%2C%22%E5%8B%95%E4%BD%9C%E7%A2%BA%E8%AA%8D%22%2C%22%E4%BF%AE%E6%AD%A3%22%5D%2C%22highlight%22%3A2%7D%2C%0A%20%20%7B%22label%22%3A%22Rust%E3%83%BBGo%22%2C%22steps%22%3A%5B%22%E3%82%B3%E3%83%BC%E3%83%89%E5%A4%89%E6%9B%B4%22%2C%22%E3%82%B3%E3%83%B3%E3%83%91%E3%82%A4%E3%83%AB%22%2C%22%E5%8B%95%E4%BD%9C%E7%A2%BA%E8%AA%8D%22%2C%22%E4%BF%AE%E6%AD%A3%22%5D%2C%22highlight%22%3A2%7D%0A%5D%0A%60%60%60%0A%0ARust%E3%82%84Go%E3%81%A7%E3%81%AF%E3%80%81%E5%A4%89%E6%9B%B4%E3%82%92%E7%A2%BA%E3%81%8B%E3%82%81%E3%82%8B%E5%89%8D%E3%81%AB%E3%83%93%E3%83%AB%E3%83%89%E3%82%92%E6%8C%9F%E3%82%80%E3%80%82%E9%9D%99%E7%9A%84%E5%9E%8B%E6%A4%9C%E6%9F%BB%E3%81%A7%E6%97%A9%E3%82%81%E3%81%AB%E3%83%9F%E3%82%B9%E3%82%92%E8%A6%8B%E3%81%A4%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%80%E6%96%B9%E3%80%81%E7%9F%AD%E3%81%84%E5%BE%85%E3%81%A1%E6%99%82%E9%96%93%E3%81%A7%E3%82%82%E3%80%81%E7%A2%BA%E8%AA%8D%E3%82%92%E4%BD%95%E5%BA%A6%E3%82%82%E7%B9%B0%E3%82%8A%E8%BF%94%E3%81%9B%E3%81%B0%E5%90%88%E8%A8%88%E3%81%AF%E5%A4%A7%E3%81%8D%E3%81%8F%E3%81%AA%E3%82%8B%E3%80%82%0A%0A1%E6%97%A5%E3%81%AB%E4%BD%95%E5%9B%9E%E3%80%81%E5%8B%95%E4%BD%9C%E3%82%92%E7%A2%BA%E3%81%8B%E3%82%81%E3%81%A6%E3%81%84%E3%82%8B%E3%81%A0%E3%82%8D%E3%81%86%E3%81%8B%E3%80%82%E5%9B%9E%E6%95%B0%E3%81%A8%E5%BE%85%E3%81%A1%E6%99%82%E9%96%93%E3%82%92%E5%A4%89%E3%81%88%E3%82%8B%E3%81%A8%E3%80%811%E6%97%A5%E3%81%A8%E5%B9%B4%E9%96%93%E3%81%AE%E5%90%88%E8%A8%88%E3%82%92%E8%A9%A6%E7%AE%97%E3%81%A7%E3%81%8D%E3%82%8B%E3%80%82%0A%0A%60%60%60wsr-wait%0A%7B%22checks%22%3A200%2C%22seconds%22%3A5%2C%22days%22%3A240%7D%0A%60%60%60%0A%0A%E3%81%93%E3%81%AE%E8%A9%A6%E7%AE%97%E3%81%A7%E3%81%AF%E3%80%81%E6%AF%8E%E5%9B%9E%E5%90%8C%E3%81%98%E6%99%82%E9%96%93%E3%81%A0%E3%81%91%E8%BF%BD%E5%8A%A0%E3%81%A7%E5%BE%85%E3%81%A4%E3%81%A8%E4%BB%AE%E5%AE%9A%E3%81%97%E3%81%9F%E3%80%82%E3%83%93%E3%83%AB%E3%83%89%E4%B8%AD%E3%81%AB%E5%88%A5%E3%81%AE%E4%BD%9C%E6%A5%AD%E3%82%92%E9%80%B2%E3%82%81%E3%82%89%E3%82%8C%E3%82%8B%E6%99%82%E9%96%93%E3%82%84%E3%80%81%E5%9E%8B%E6%A4%9C%E6%9F%BB%E3%81%A7%E7%9F%AD%E7%B8%AE%E3%81%A7%E3%81%8D%E3%82%8B%E3%83%87%E3%83%90%E3%83%83%E3%82%B0%E6%99%82%E9%96%93%E3%81%AF%E8%A8%88%E7%AE%97%E3%81%AB%E5%90%AB%E3%82%81%E3%81%A6%E3%81%84%E3%81%AA%E3%81%84%E3%80%82%0A%0A">Markdown ↓</a>
+    <button type="button" onclick="window.print()">印刷 / PDF に保存</button>
+  </div>
+</header>
+<article class="exchange">
+    <div class="user-message"><p class="speaker">あなた</p><p class="bubble" dir="auto">ビルドの待ち時間は、開発にどれくらい影響する？</p></div>
+    <div class="reply">
+      <header class="byline"><span class="assistant-mark" aria-hidden="true"></span><strong>アシスタント</strong></header>
+      
+      <div class="prose wsr_answer"><h2 id="section-1-1">1. 実行速度と開発速度は別物</h2>
+<p>PHPでLaravelを使うと、コードを保存してブラウザを再読み込みするだけで変更を確かめられることが多い。</p>
+<div class="wsr_flow"><div><strong>Laravel / PHP</strong><ol><li>コード変更</li><li class="wsr_highlight">動作確認</li><li>修正</li></ol></div><div><strong>Rust・Go</strong><ol><li>コード変更</li><li class="wsr_highlight">コンパイル</li><li>動作確認</li><li>修正</li></ol></div></div>
+<p>RustやGoでは、変更を確かめる前にビルドを挟む。静的型検査で早めにミスを見つけられる一方、短い待ち時間でも、確認を何度も繰り返せば合計は大きくなる。</p>
+<p>1日に何回、動作を確かめているだろうか。回数と待ち時間を変えると、1日と年間の合計を試算できる。</p>
+<div class="wsr_wait" data-days="240"><strong>コンパイルによる追加待ち時間の試算</strong>
+    <label>1日の動作確認回数<span><b>200</b>回</span><input type="range" min="0" max="500" value="200"></label><label>1回あたりの追加待ち時間<span><b>5</b>秒</span><input type="range" min="0" max="60" value="5"></label>
+    <div class="wsr_totals"><div>1日の待ち時間<output><span>16.7</span>分</output></div>
+    <div>年間の待ち時間（240日稼働）<output><span>66.7</span>時間</output></div></div></div>
+<p>この試算では、毎回同じ時間だけ追加で待つと仮定した。ビルド中に別の作業を進められる時間や、型検査で短縮できるデバッグ時間は計算に含めていない。</p></div>
+      
+    </div>
+  </article>
+
+</main>
+<script>function waitTotals(checks, seconds, days) {
+  const dailySeconds = checks * seconds
+  return [(dailySeconds / 60).toFixed(1), (dailySeconds * days / 3600).toFixed(1)]
+}
+function updateWait(event) {
+  const field = event.target
+  const card = field.closest('.wsr_wait')
+  if (!card || field.type !== 'range') return
+  const [checks, seconds] = card.querySelectorAll('input')
+  field.closest('label').querySelector('b').textContent = field.value
+  const totals = waitTotals(checks.value, seconds.value, card.dataset.days)
+  card.querySelectorAll('output span').forEach((value, index) => { value.textContent = totals[index] })
+}
+document.addEventListener('input', updateWait)</script>
+</body>
+</html>

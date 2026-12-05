@@ -80,3 +80,24 @@ test('emphasis and strikethrough are typeset outside code in HTML and print', ()
   const html = exportChat([{ topic: 'Style', report: '*one* and ~~two~~ and `*literal*`' }])
   assert.match(html, /<em>one<\/em> and <del>two<\/del> and <code>\*literal\*<\/code>/)
 })
+
+test('the example renders a workflow and a live wait estimate', () => {
+  const report = readFileSync(new URL('../examples/feedback-loop.md', import.meta.url), 'utf8')
+  const html = exportChat([{ topic: '開発速度', report }], 'ja')
+  assert.match(html, /class="wsr_flow"/)
+  assert.match(html, /type="range"/)
+  assert.match(html, />16\.7<\/span>分/)
+  assert.match(html, />66\.7<\/span>時間/)
+  assert.ok(exportChat([{ topic: 'Example', report }], 'en', 'md').includes(report.trim()))
+})
+
+test('incomplete or invalid widgets stay readable and diagram labels are escaped', () => {
+  const invalid = '```wsr-wait\n{"checks":-1,"seconds":5,"days":240}\n```'
+  const open = '```wsr-wait\n{"checks":200,"seconds":5,"days":240}'
+  const diagram = '```wsr-workflow\n[{"label":"<b>row</b>","steps":["<step>"]}]\n```'
+  const html = exportChat([{ topic: 'Examples', report: [invalid, diagram, open].join('\n\n') }])
+  assert.doesNotMatch(html, /type="range"/)
+  assert.match(html, /<strong>&lt;b&gt;row&lt;\/b&gt;<\/strong>/)
+  assert.match(html, /<li>&lt;step&gt;<\/li>/)
+  assert.equal(html.match(/data-language="wsr-wait"/g).length, 2)
+})

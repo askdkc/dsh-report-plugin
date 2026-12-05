@@ -17,6 +17,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "examples/feedback-loop.md",
+    "examples/feedback-loop.html",
     "tests/*.mjs"
   ],
   "engines": {
