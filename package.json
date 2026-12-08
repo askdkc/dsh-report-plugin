@@ -1,6 +1,6 @@
 {
   "name": "@local/web-search-report",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,7 @@
     "icon.svg",
     "examples/feedback-loop.md",
     "examples/feedback-loop.html",
+    "examples/report.md",
     "tests/*.mjs"
   ],
   "engines": {
