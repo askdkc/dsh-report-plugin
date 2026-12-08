@@ -1,0 +1,150 @@
+{
+  "title": "サーバー運用コストシミュレーター",
+  "description": "台数・単価・削減率・評価期間を変えると、月額と累積費用がその場で計算されます。",
+  "inputs": [
+    {
+      "id": "servers",
+      "label": "サーバー台数",
+      "type": "range",
+      "value": 5,
+      "min": 1,
+      "max": 40,
+      "step": 1,
+      "unit": " 台"
+    },
+    {
+      "id": "unitPrice",
+      "label": "1台あたりの月額費用",
+      "type": "range",
+      "value": 15000,
+      "min": 1000,
+      "max": 60000,
+      "step": 500,
+      "format": "currency",
+      "unit": " / 月"
+    },
+    {
+      "id": "reduction",
+      "label": "最適化による削減率",
+      "type": "range",
+      "value": 40,
+      "min": 0,
+      "max": 90,
+      "step": 1,
+      "format": "percent",
+      "description": "リザーブドインスタンス、右サイジング、不要な環境の停止による削減。"
+    },
+    {
+      "id": "years",
+      "label": "評価期間",
+      "type": "range",
+      "value": 5,
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "unit": " 年"
+    }
+  ],
+  "derived": {
+    "currentMonthly": { "expr": "servers * unitPrice", "format": "currency", "description": "現行の月額費用" },
+    "optimizedMonthly": { "expr": "currentMonthly * (1 - reduction / 100)", "format": "currency" },
+    "annualSaving": { "expr": "(currentMonthly - optimizedMonthly) * 12", "format": "currency" },
+    "totalSaving": { "expr": "annualSaving * years", "format": "currency" },
+    "currentTotal": { "expr": "currentMonthly * 12 * years", "format": "currency" },
+    "optimizedTotal": { "expr": "optimizedMonthly * 12 * years", "format": "currency" },
+    "savingRatio": { "expr": "reduction", "format": "percent" }
+  },
+  "elements": [
+    {
+      "type": "kpi",
+      "label": "現在の月額費用",
+      "expr": "currentMonthly",
+      "format": "currency",
+      "emphasis": "secondary"
+    },
+    {
+      "type": "kpi",
+      "label": "最適化後の月額費用",
+      "expr": "optimizedMonthly",
+      "format": "currency",
+      "emphasis": "secondary"
+    },
+    {
+      "type": "kpi",
+      "label": "評価期間の累積削減額",
+      "expr": "totalSaving",
+      "format": "currency",
+      "emphasis": "primary",
+      "comparison": "currentTotal",
+      "comparisonLabel": "現行構成の累積費用"
+    },
+    {
+      "type": "kpi",
+      "label": "年間削減額",
+      "expr": "annualSaving",
+      "format": "currency",
+      "emphasis": "secondary"
+    },
+    {
+      "type": "chart",
+      "kind": "line",
+      "title": "累積運用費用の推移",
+      "xLabel": "経過年数",
+      "yLabel": "累積費用",
+      "format": "currency",
+      "categories": ["0年目", "1年目", "2年目", "3年目", "4年目", "5年目", "6年目", "7年目", "8年目"],
+      "series": [
+        { "name": "現行構成", "expr": "currentMonthly * 12 * x" },
+        { "name": "最適化後", "expr": "optimizedMonthly * 12 * x" }
+      ]
+    },
+    {
+      "type": "chart",
+      "kind": "bar",
+      "title": "年間費用の比較",
+      "yLabel": "年間費用",
+      "format": "currency",
+      "categories": ["現行構成", "最適化後"],
+      "series": [
+        { "name": "年間費用", "expr": "currentMonthly * 12 * (1 - x) + optimizedMonthly * 12 * x" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "年度ごとの費用",
+      "categories": ["1年目", "2年目", "3年目", "4年目", "5年目"],
+      "columns": [
+        { "name": "現行構成", "expr": "currentMonthly * 12 * (x + 1)", "format": "currency" },
+        { "name": "最適化後", "expr": "optimizedMonthly * 12 * (x + 1)", "format": "currency" },
+        { "name": "削減額", "expr": "(currentMonthly - optimizedMonthly) * 12 * (x + 1)", "format": "currency" }
+      ]
+    },
+    {
+      "type": "diagram",
+      "title": "最適化の対象",
+      "direction": "vertical",
+      "nodes": [
+        { "id": "load", "label": "ロードバランサー", "group": "入口" },
+        { "id": "app", "label": "アプリ", "detail": "右サイジング", "group": "アプリ層" },
+        { "id": "worker", "label": "バッチ", "detail": "夜間停止", "group": "アプリ層" },
+        { "id": "db", "label": "データベース", "detail": "リザーブド", "group": "データ層" }
+      ],
+      "edges": [
+        { "from": "load", "to": "app" },
+        { "from": "load", "to": "worker" },
+        { "from": "app", "to": "db" }
+      ]
+    },
+    {
+      "type": "note",
+      "tone": "assumption",
+      "text": "初期移行費用、税金、物価上昇、割引率は考慮していません。削減率は全期間で一定と仮定しています。"
+    }
+  ],
+  "assumptions": [
+    "月額費用はサーバー台数 × 1台あたりの単価で、月によって変わらない。",
+    "削減率は評価期間を通じて一定で、途中で追加費用は発生しない。",
+    "年間は12か月として計算し、端数は月単位で扱う。"
+  ],
+  "notes": "金額はすべて税抜。表示は四捨五入のため、内訳の合計と一致しない場合があります。"
+}

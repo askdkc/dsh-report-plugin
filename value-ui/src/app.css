@@ -1,0 +1,108 @@
+/**
+ * Theme tokens for the report surface.
+ *
+ * One value per role, and only two palettes: light and dark. The renderer reads
+ * these names (ECharts reads them from the DOM, the components use them in CSS),
+ * so a host embedding this app can restyle it by setting the same names on an
+ * ancestor — which is how the DSH sidebar theme reaches it.
+ *
+ * `color-scheme` is the one declaration that must stay in CSS: it is what makes
+ * native controls (sliders, selects, scrollbars) follow the theme.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --vui-paper: #ffffff;
+  --vui-soft: #f4f4f5;
+  --vui-ink: #1c1c1e;
+  --vui-muted: #5f5f66;
+  --vui-line: #e2e2e5;
+  --vui-line-strong: #c8c8ce;
+  --vui-accent: #2f7d63;
+  --vui-accent-soft: rgba(47, 125, 99, 0.1);
+  --vui-warn: #a8442f;
+
+  --vui-series-1: #2f7d63;
+  --vui-series-2: #c2792a;
+  --vui-series-3: #3f6fb5;
+  --vui-series-4: #8a5ab0;
+  --vui-series-5: #b5495b;
+  --vui-series-6: #5f7a86;
+
+  --vui-font: Inter, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vui-paper: #1f1f21;
+    --vui-soft: #2a2a2d;
+    --vui-ink: #f0f0f2;
+    --vui-muted: #a5a5ad;
+    --vui-line: #3a3a3e;
+    --vui-line-strong: #4c4c52;
+    --vui-accent: #66b795;
+    --vui-accent-soft: rgba(102, 183, 149, 0.14);
+    --vui-warn: #e08a72;
+
+    --vui-series-1: #66b795;
+    --vui-series-2: #dda05e;
+    --vui-series-3: #7ba4d9;
+    --vui-series-4: #b694d1;
+    --vui-series-5: #d98a97;
+    --vui-series-6: #93aab4;
+  }
+}
+
+/* An explicit theme wins over the system preference, for an embedding host. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --vui-paper: #ffffff;
+  --vui-soft: #f4f4f5;
+  --vui-ink: #1c1c1e;
+  --vui-muted: #5f5f66;
+  --vui-line: #e2e2e5;
+  --vui-line-strong: #c8c8ce;
+  --vui-accent: #2f7d63;
+  --vui-accent-soft: rgba(47, 125, 99, 0.1);
+  --vui-warn: #a8442f;
+  --vui-series-1: #2f7d63;
+  --vui-series-2: #c2792a;
+  --vui-series-3: #3f6fb5;
+  --vui-series-4: #8a5ab0;
+  --vui-series-5: #b5495b;
+  --vui-series-6: #5f7a86;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --vui-paper: #1f1f21;
+  --vui-soft: #2a2a2d;
+  --vui-ink: #f0f0f2;
+  --vui-muted: #a5a5ad;
+  --vui-line: #3a3a3e;
+  --vui-line-strong: #4c4c52;
+  --vui-accent: #66b795;
+  --vui-accent-soft: rgba(102, 183, 149, 0.14);
+  --vui-warn: #e08a72;
+  --vui-series-1: #66b795;
+  --vui-series-2: #dda05e;
+  --vui-series-3: #7ba4d9;
+  --vui-series-4: #b694d1;
+  --vui-series-5: #d98a97;
+  --vui-series-6: #93aab4;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--vui-paper);
+  color: var(--vui-ink);
+  font: 400 15px/1.75 var(--vui-font);
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  body { background: #fff; color: #1c1c1e; }
+}
