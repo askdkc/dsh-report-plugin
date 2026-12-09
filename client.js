@@ -423,7 +423,7 @@ function reportParts(markdown, t) {
     const end = close.exec(markdown)
     if (!end) break
     const language = open[2].trim()
-    if (language === 'wsr-workflow' || language === 'wsr-wait') {
+    if (language === 'wsr-report' || language === 'wsr-workflow' || language === 'wsr-wait') {
       const html = widgetHtml(language, markdown.slice(fences.lastIndex, end.index), t)
       if (html) {
         if (start < open.index) parts.push({ text: markdown.slice(start, open.index) })
@@ -455,6 +455,9 @@ function updateWait(event) {
 function widgetHtml(language, source, t) {
   let data
   try { data = JSON.parse(source) } catch { return null }
+  if (language === 'wsr-report') {
+    return `<wsr-interactive-report data-report="${escapeHtml(source)}"></wsr-interactive-report>`
+  }
   if (language === 'wsr-workflow') {
     if (!Array.isArray(data) || !data.length || !data.every(row =>
       typeof row?.label === 'string' && Array.isArray(row.steps) && row.steps.length &&
@@ -530,7 +533,7 @@ function inlineHtml(text) {
  * and a list each own their lines, and everything else is a paragraph. That is
  * enough for what the reports contain and keeps the file self-contained.
  * @param {string} markdown - the written report.
- * @returns {string} the document body for that report.
+ * @returns {string[]} rendered top-level blocks in reading order.
  */
 function markdownToHtml(markdown, scope, outline) {
   const lines = String(markdown).replace(/\r\n/gu, '\n').split('\n')
@@ -625,7 +628,7 @@ function markdownToHtml(markdown, scope, outline) {
     }
     out.push(`<p>${inlineHtml(paragraph.join('\n'))}</p>`)
   }
-  return out.join('\n')
+  return out
 }
 
 /** The dateline of one report, as a reader reads it. */
@@ -689,10 +692,17 @@ function contentsHtml(headings, t) {
 function exportSection(section, index, t) {
   resetCitations()
   const outline = []
-  const body = reportParts(section.report, t).map(part => part.html ?? markdownToHtml(part.text, index + 1, outline)).join('\n')
+  const blocks = reportParts(section.report, t).flatMap(part => part.html ?? markdownToHtml(part.text, index + 1, outline))
+  const groups = []
+  for (const block of blocks) {
+    if (!groups.length || /^<h[1-6][ >]/u.test(block)) groups.push([])
+    groups[groups.length - 1].push(block)
+  }
+  const body = groups.map(group => `<section class="report-group">${group.join('\n')}</section>`).join('\n')
+  const topicTag = index === 0 ? 'h1' : 'h2'
   const when = typeof section.at === 'number' ? formatWhen(section.at) : undefined
   return `<article class="exchange">
-    <div class="user-message"><p class="speaker">${escapeHtml(t('report.user'))}</p><p class="bubble" dir="auto">${escapeHtml(section.topic)}</p></div>
+    <div class="user-message"><p class="speaker">${escapeHtml(t('report.user'))}</p><${topicTag} class="bubble" dir="auto">${escapeHtml(section.topic)}</${topicTag}></div>
     <div class="reply">
       <header class="byline"><span class="assistant-mark" aria-hidden="true"></span><strong>${escapeHtml(t('report.assistant'))}</strong>${when ? `<span class="dateline">${escapeHtml(when)}</span>` : ''}</header>
       ${contentsHtml(outline, t)}
@@ -741,7 +751,7 @@ function buildDocument(report, t, documentLanguage, forPrint = false) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(t('report.documentTitle'))}</title>
+<title>${escapeHtml(report.sections[0]?.topic || t('report.documentTitle'))}</title>
 <style>
 :root {
   --wsr-ink: var(--ink); --wsr-secondary: var(--muted); --wsr-line: var(--line); --wsr-soft: var(--soft); --wsr-edge: var(--mark);
@@ -766,7 +776,7 @@ h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2rem); }
 .exchange { margin-top: clamp(2rem, 6vw, 3.5rem); }
 .user-message { width: fit-content; max-width: 85%; margin-inline-start: auto; }
 .speaker { margin: 0 .35rem .3rem; text-align: end; font-weight: 600; }
-.bubble { margin: 0; border-radius: 1.4rem; background: var(--soft); padding: .65rem 1.15rem; white-space: pre-wrap; }
+.bubble { font: inherit; letter-spacing: normal; margin: 0; border-radius: 1.4rem; background: var(--soft); padding: .65rem 1.15rem; white-space: pre-wrap; }
 .reply { margin-top: 1.75rem; }
 .byline { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .875rem; }
 .assistant-mark { display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--mark); }
@@ -808,13 +818,14 @@ ${ANSWER_STYLE}
   body, .wsr_answer, .wsr_answer > div:first-child { font-size: 11.25pt; line-height: 1.65; }
   main { max-width: none; padding: 0; }
   .document-actions, .contents, .sites, .assistant-mark { display: none; }
-  .session { padding-bottom: 3mm; border-bottom: 1.25pt solid var(--ink); }
-  .session h1 { font-size: 20pt; }
-  .exchange { margin-top: 7mm; }
-  .user-message { max-width: none; margin: 0; padding-inline-start: 3mm; border-inline-start: 2pt solid var(--line); }
-  .speaker { text-align: start; margin: 0; }
-  .bubble { padding: 0; background: none; }
-  .reply { margin-top: 5mm; }
+  .session, .speaker, .byline { display: none; }
+  .exchange { margin: 0; }
+  .exchange + .exchange { break-before: page; }
+  .user-message { width: auto; max-width: none; margin: 0; }
+  .bubble { padding: 0 0 3mm; background: none; border-radius: 0; border-bottom: 1pt solid var(--ink); font: bold 20pt/1.25 system-ui, sans-serif; }
+  .reply { margin-top: 4mm; }
+  .report-group { break-inside: avoid-page; }
+  .report-group:has(tr:nth-child(n+9), li:nth-child(n+9), p:nth-of-type(n+5)) { break-inside: auto; }
   .byline, .user-message, .wsr_sources summary, h1, h2, h3, h4, h5, h6 { break-after: avoid; }
   .wsr_answer, .wsr_answer:is(:lang(ja), :lang(zh)) { max-inline-size: none; }
   .wsr_answer :is(h1,h2) { margin-top: 1.15em; font-size: 15pt; }
@@ -844,6 +855,7 @@ ${actions}
 ${sections}
 ${sites}
 </main>
+${sections.includes('<wsr-interactive-report ') ? `<script>(${installReportElement.toString().replace(/<\/script/gi, '<\\/script')})()</script>` : ''}
 ${!forPrint && sections.includes('class="wsr_wait"') ? `<script>${waitTotals}
 ${updateWait}
 document.addEventListener('input', updateWait)</script>` : ''}
@@ -1159,6 +1171,15 @@ function createPlugin(require) {
   return {
     inject: ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight'],
     apply(ctx) {
+      installReportElement()
+      for (const key of ['wsr-report', 'wsr-workflow', 'wsr-wait']) {
+        ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
+          name: 'conversation.chat.markdown.fence', key, id: TAB_ID + '/' + key, locale: NS,
+        }, ({ code, streaming, children, t }) => {
+          const html = !streaming && widgetHtml(key, code, t)
+          return html ? h('div', { className: 'wsr_answer', onInput: updateWait, dangerouslySetInnerHTML: { __html: html } }) : children
+        }))
+      }
       ctx.effect(() => ctx.locale.register(NS, { en, ja, zh }), 'web-search-report: dictionaries')
       const t = ctx.locale.bind(NS)
       ctx.effect(() => ctx.sidebarRightTabs.register({

@@ -9,20 +9,31 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFileSync } from 'node:fs'
+import * as plugin from '../index.js'
 
 /** Load the module and capture the definition it registers. */
 async function loadDefinition() {
-  const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
-  const captured = {}
-  const ctx = { sessionProjections: { register: async (definition) => { captured.definition = definition } } }
-  const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-  const plugin = await import(moduleUrl)
+  const captured = { skills: [] }
+  const ctx = {
+    sessionProjections: { register: async definition => { captured.definition = definition } },
+    skills: { register: skill => captured.skills.push(skill) },
+    systemPrompt: { section: section => { captured.section = section } },
+  }
   await plugin.apply(ctx)
-  return captured.definition
+  return captured
 }
 
-const definition = await loadDefinition()
+const { definition, section, skills } = await loadDefinition()
+
+test('loading the plugin gives DSH conditional report guidance', () => {
+  assert.equal(section?.name, 'web-search-report:answers')
+  assert.match(section.text, /report/i)
+  assert.match(section.text, /simple questions/i)
+  assert.equal(section.text, skills[0].content)
+  assert.match(section.text, /dsh-report-visuals/)
+  assert.match(skills[1].content, /wsr-report/)
+  assert.match(skills[1].content, /wsr-wait/)
+})
 
 /** One committed `tool/call` event. */
 function callEvent(seq, callId, name, args, time = 1_000, turn = 1) {

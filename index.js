@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 /**
  * Host half of the web-activity report bundle.
  *
@@ -588,8 +590,16 @@ const definition = {
   wire: { viewSchema: { parse: parseView }, view, summary: false },
 }
 
-/** The projection registry is this plugin's whole purpose. */
-export const inject = ['sessionProjections']
+const skillNames = ['dsh-report-writing', 'dsh-report-visuals']
+
+async function readReportSkill(name) {
+  const file = new URL(`./skills/${name}/SKILL.md`, import.meta.url)
+  const markdown = await readFile(file, 'utf8')
+  const [, description, content] = /^---\nname: [^\n]+\ndescription: ([^\n]+)\n---\n([\s\S]+)$/u.exec(markdown)
+  return { name, description, content, source: 'bundled' }
+}
+
+export const inject = ['sessionProjections', 'systemPrompt', 'skills']
 
 /**
  * Register the report unit on this plugin's fiber.
@@ -597,5 +607,8 @@ export const inject = ['sessionProjections']
  * @returns {Promise<void>} when the unit is ready.
  */
 export async function apply(ctx) {
+  const skills = await Promise.all(skillNames.map(readReportSkill))
+  for (const skill of skills) ctx.skills.register(skill)
+  ctx.systemPrompt.section({ name: 'web-search-report:answers', order: 200, text: skills[0].content })
   await ctx.sessionProjections.register(definition)
 }

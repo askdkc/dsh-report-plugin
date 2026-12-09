@@ -7,13 +7,14 @@
   "description": "Reads the current Session's web activity and renders what the agent wrote as a readable HTML report, with the cited pages",
   "exports": {
     ".": "./index.js",
-    "./client": "./client.js",
+    "./client": "./report-client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "client.js",
+    "report-client.js",
+    "skills/*/SKILL.md",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

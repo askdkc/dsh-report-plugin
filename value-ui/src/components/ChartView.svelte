@@ -75,7 +75,7 @@
         color: seriesColors,
         textStyle: { fontFamily: 'inherit' },
         tooltip: {
-          trigger: 'item',
+          trigger: 'item', renderMode: 'richText',
           formatter: (params) => `${params.name}: ${format(params.value)} (${params.percent}%)`,
         },
         legend: { bottom: 0, textStyle: { color: colors.secondary, fontSize: 11 } },
@@ -98,7 +98,7 @@
       textStyle: { fontFamily: 'inherit' },
       grid: { left: 8, right: 12, top: chart.series.length > 1 ? 34 : 12, bottom: 4, containLabel: true },
       tooltip: {
-        trigger: 'axis',
+        trigger: 'axis', renderMode: 'richText',
         // Keep the tooltip readable in both themes without a second stylesheet.
         backgroundColor: colors.ink,
         borderWidth: 0,
@@ -149,7 +149,7 @@
   /** Draw once; called on mount and whenever the numbers or the theme change. */
   function render() {
     if (instance === undefined) return
-    instance.setOption(optionFor(), { notMerge: true })
+    instance.setOption({ ...optionFor(), animation: false }, { notMerge: true })
     instance.resize()
   }
 

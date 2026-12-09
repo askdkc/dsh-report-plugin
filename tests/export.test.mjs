@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
 
-const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const client = readFileSync(new URL('../report-client.js', import.meta.url), 'utf8')
 
 function exportChat(sections, language = 'en', format = 'html') {
   const context = vm.createContext({
@@ -100,4 +100,25 @@ test('incomplete or invalid widgets stay readable and diagram labels are escaped
   assert.match(html, /<strong>&lt;b&gt;row&lt;\/b&gt;<\/strong>/)
   assert.match(html, /<li>&lt;step&gt;<\/li>/)
   assert.equal(html.match(/data-language="wsr-wait"/g).length, 2)
+})
+
+test('print uses the first topic as its title and groups each heading with its content', () => {
+  const html = exportChat([
+    { topic: 'PHP & Go', report: 'Refresh or restart.\n\n## Exceptions\n\n- One\n- Two\n\n## Checks\n\nRun tests.' },
+    { topic: 'Follow-up', report: 'Another answer.' },
+  ])
+  assert.ok(html.includes('<title>PHP &amp; Go</title>'))
+  assert.match(html, /<h1 class="bubble" dir="auto">PHP &amp; Go<\/h1>/)
+  assert.match(html, /<h2 class="bubble" dir="auto">Follow-up<\/h2>/)
+  assert.match(html, /<section class="report-group"><h2[^>]*>Exceptions<\/h2>\s*<ul><li>One<\/li><li>Two<\/li><\/ul><\/section>/)
+})
+
+test('the bundled visual skill example exports an offline chart and preserves its source in Markdown', () => {
+  const skill = readFileSync(new URL('../skills/dsh-report-visuals/SKILL.md', import.meta.url), 'utf8')
+  const report = skill.match(/```wsr-report\n[^]*?\n```/u)[0]
+  const sections = [{ topic: 'Monthly cost', report }]
+  const html = exportChat(sections)
+  assert.ok(html.includes('<wsr-interactive-report data-report="'))
+  assert.ok(html.includes('<script>(function installReportElement()'))
+  assert.ok(exportChat(sections, 'en', 'md').includes(report))
 })
