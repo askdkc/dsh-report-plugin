@@ -151,6 +151,21 @@ const ANSWER_STYLE = `
 .wsr_sources li p { margin: .25em 0 0; font-size: 13px; overflow-wrap: anywhere; }
 `
 
+/** Shared by the sidebar controls and the standalone document actions. */
+const crystalControls = (controls, buttons) => `
+@media screen and (forced-colors: none) {
+  ${controls} {
+    color: var(--wsr-ink);
+    border: 1px solid color-mix(in srgb, var(--wsr-ink) 26%, transparent);
+    background: linear-gradient(166deg, #ffffff54, transparent 44%, #a9c4cd24 78%, #ffffff48), var(--wsr-soft);
+    box-shadow: inset 0 1px 1px #ffffffa6, inset 0 -2px 2px #78899133, 0 2px 4px #172a3814;
+  }
+  ${buttons}:active:not(:disabled) {
+    box-shadow: inset 0 1px 3px #172a3833;
+  }
+}
+`
+
 /** The screen's stylesheet: host theme tokens only, no literal palette values. */
 const STYLESHEET = `
 .${cls.root}, .${cls.reader} {
@@ -183,6 +198,7 @@ ${ANSWER_STYLE}
 .${cls.assistant} > svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--wsr-ink); color: var(--dsw-alias-bg-base); }
 .${cls.assistant} { display: flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-primary); font-size: 13px; }
 .${cls.cardHead} > .${cls.heading} { align-items: flex-start; }
+${crystalControls(`.${cls.export}, .wsr_outlineMenu, .wsr_sources > summary`, `.${cls.export}`)}
 /* The reader: a document at reading width, over the whole window. */
 .${cls.reader} { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); }
 .${cls.readerBar} { display: flex; flex: 0 0 auto; gap: 8px; align-items: center; justify-content: space-between; box-sizing: border-box; height: 44px; padding: 0 12px 0 20px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
@@ -809,6 +825,7 @@ th { background: var(--soft); }
 .document-actions > * { display: inline-flex; align-items: center; box-sizing: border-box; padding: .35rem .85rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: 550 .82rem/1.45 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .document-actions button { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 ${ANSWER_STYLE}
+${crystalControls('.document-actions > :is(a, button), .contents summary, .wsr_sources > summary', '.document-actions button')}
 @page {
   size: A4; margin: 17mm 19mm 20mm;
   @bottom-right { content: counter(page) " / " counter(pages); color: #56595c; font: 9pt system-ui, sans-serif; }

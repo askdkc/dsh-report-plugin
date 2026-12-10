@@ -99,11 +99,13 @@
     {/if}
   </header>
 
-  <div class="vui_controls">
-    {#each report.inputs as input (input.id)}
-      <Control {input} value={state[input.id]} onchange={(next) => setInput(input.id, next)} {locale} />
-    {/each}
-  </div>
+  {#if report.inputs.length}
+    <div class="vui_controls">
+      {#each report.inputs as input (input.id)}
+        <Control {input} value={state[input.id]} onchange={(next) => setInput(input.id, next)} {locale} />
+      {/each}
+    </div>
+  {/if}
 
   {#if derivedProblems.length > 0}
     <ul class="vui_problems">
@@ -168,7 +170,19 @@
   .vui_reset:hover { color: var(--vui-ink); }
   .vui_controls {
     display: grid; gap: 12px 18px;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  }
+  @media screen and (forced-colors: none) {
+    .vui_controls {
+      padding: clamp(12px, 3%, 20px);
+      border: 1px solid var(--vui-line);
+      border-radius: 18px;
+      background-color: var(--vui-soft);
+      background-image: linear-gradient(115deg, var(--vui-paper), transparent 70%),
+        linear-gradient(var(--vui-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--vui-line) 1px, transparent 1px);
+      background-size: auto, 24px 24px, 24px 24px;
+    }
   }
   .vui_elements { display: flex; flex-direction: column; gap: 18px; }
   .vui_problems, .vui_assumptions ul { margin: 0; padding-inline-start: 1.3em; color: var(--vui-warn); font-size: 12px; line-height: 18px; }
