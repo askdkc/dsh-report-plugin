@@ -1,3 +1,4 @@
+import { scanMessage } from './value-ui/src/lib/parser.js'
 import { readFile } from 'node:fs/promises'
 
 /**
@@ -261,9 +262,17 @@ function trimPending(pending) {
   return kept
 }
 
-/** Append one settled entry, dropping the oldest entries past the report cap. */
+/**
+ * Insert one settled entry by the call time it started, keeping the report in
+ * the order the agent requested pages even when parallel calls settle out of
+ * order. Calls with the same timestamp keep their settlement order. Drop the
+ * oldest entries past the report cap.
+ */
 function appendEntry(entries, entry) {
-  const next = [...entries, entry]
+  const next = [...entries]
+  let index = next.length
+  while (index > 0 && next[index - 1].at > entry.at) index -= 1
+  next.splice(index, 0, entry)
   return next.length > MAX_ENTRIES ? next.slice(next.length - MAX_ENTRIES) : next
 }
 
@@ -440,18 +449,28 @@ function headingsOf(markdown) {
  * @returns {object[]} the cited pages.
  */
 function citationsOf(markdown) {
-  const cited = []
-  const seen = new Map()
-  for (const match of markdown.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/gu)) {
-    const url = boundedText(match[2], MAX_URL_CHARS)
-    if (url === undefined) continue
-    if (seen.has(url)) continue
-    const label = boundedText(match[1].replace(/[*_`]/gu, '').trim(), MAX_TITLE_CHARS)
-    seen.set(url, true)
-    cited.push({ url, ...label === undefined ? {} : { title: label } })
-    if (cited.length >= MAX_CITATIONS) break
+  const cited = new Map()
+  function add(url, title) {
+    if (cited.size >= MAX_CITATIONS || cited.has(url) || typeof url !== 'string'
+      || !/^https?:\/\//iu.test(url) || url.length > MAX_URL_CHARS || !URL.canParse(url)) return
+    cited.set(url, { url, ...(title ? { title: boundedText(title, MAX_TITLE_CHARS) } : {}) })
   }
-  return cited
+  for (const part of scanMessage(markdown)) {
+    if (part.kind === 'prose') {
+      for (const match of part.text.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/gu)) {
+        add(match[2], match[1].replace(/[*_`]/gu, '').trim())
+      }
+    } else if (part.closed && part.language === 'wsr-report') {
+      let block
+      try { block = JSON.parse(part.body) } catch { continue }
+      if (!Array.isArray(block?.sources)) continue
+      for (const source of block.sources) {
+        if (typeof source?.label === 'string') add(source.url, source.label)
+      }
+    }
+    if (cited.size >= MAX_CITATIONS) break
+  }
+  return [...cited.values()]
 }
 
 /**
@@ -581,9 +600,9 @@ function parseView(value) {
 /** The unit the registry drives over every committed session event. */
 const definition = {
   key: KEY,
-  // Version 4 reads each report as a document: its own title, outline and
-  // citations. An older checkpoint is discarded on mismatch and refolded.
-  stateVersion: 4,
+  // Version 5 orders activity entries by call time for parallel tool calls.
+  // An older checkpoint is discarded on mismatch and refolded.
+  stateVersion: 5,
   stateSchema: { parse: parseState },
   init: () => ({ turn: 0, entries: [], pending: {}, topics: {}, answers: {}, at: {} }),
   apply: fold,

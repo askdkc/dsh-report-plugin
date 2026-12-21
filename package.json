@@ -1,6 +1,6 @@
 {
   "name": "@local/web-search-report",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -13,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "value-ui/src/lib/parser.js",
     "report-client.js",
     "skills/*/SKILL.md",
     "cordis.patch.yml",
@@ -21,10 +22,14 @@
     "examples/feedback-loop.md",
     "examples/feedback-loop.html",
     "examples/report.md",
+    "examples/base-encoding.md",
+    "licenses/highlight.js.txt",
+    "licenses/pudding-svelte-starter.txt",
+    "examples/encoding-story.md",
     "tests/*.mjs"
   ],
   "engines": {
-    "dsh": "^0.2.3-alpha.3"
+    "dsh": "^0.2.3-alpha.3 || ^0.3.0-rc.4"
   },
   "dsh": {
     "bundle": {

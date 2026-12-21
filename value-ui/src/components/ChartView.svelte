@@ -68,7 +68,7 @@
     if (kind === 'pie') {
       const data = chart.categories.map((name, index) => ({
         name,
-        value: values[0]?.[index] ?? 0,
+        value: values[0]?.[index] ?? null,
         itemStyle: { borderColor: 'transparent', borderWidth: 0 },
       }))
       return {
@@ -212,7 +212,7 @@
             <tr>
               <th scope="row">{category}</th>
               {#each chart.series as series, seriesIndex (series.name)}
-                <td>{format(values[seriesIndex]?.[index] ?? 0)}</td>
+                <td>{format(values[seriesIndex]?.[index])}</td>
               {/each}
             </tr>
           {/each}
@@ -223,6 +223,12 @@
 </figure>
 
 <style>
+  @media print {
+    .vui_chartTable::details-content { display: contents; content-visibility: visible; }
+    .vui_chartTable summary { display: none; }
+    .vui_tableScroll { overflow: visible; }
+    .vui_chartTable :is(th, td) { white-space: normal; }
+  }
   .vui_chartFrame { margin: 0; }
   .vui_chartTitle { margin-bottom: 6px; color: var(--vui-ink); font-size: 13px; font-weight: 600; }
   .vui_chartCanvas { width: 100%; height: 240px; }

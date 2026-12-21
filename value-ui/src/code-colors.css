@@ -1,0 +1,12 @@
+.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #793499; }
+.hljs-string, .hljs-attr, .hljs-regexp { color: #166345; }
+.hljs-title, .hljs-name, .hljs-built_in { color: #135c99; }
+.hljs-number, .hljs-symbol, .hljs-variable { color: #964000; }
+.hljs-comment, .hljs-meta { color: #586472; }
+@media screen and (prefers-color-scheme: dark) {
+  .hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #deb1ee; }
+  .hljs-string, .hljs-attr, .hljs-regexp { color: #99dbaf; }
+  .hljs-title, .hljs-name, .hljs-built_in { color: #9ecfff; }
+  .hljs-number, .hljs-symbol, .hljs-variable { color: #f2bb90; }
+  .hljs-comment, .hljs-meta { color: #bac4ce; }
+}

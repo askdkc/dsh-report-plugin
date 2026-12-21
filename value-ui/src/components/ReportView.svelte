@@ -15,6 +15,9 @@
    */
   import { formatValue } from '../lib/format.js'
   import { resolveValues, evaluateAt } from '../lib/model.js'
+  import GraphicStory from './GraphicStory.svelte'
+  import Sequence from './Sequence.svelte'
+  import CodeSample from './CodeSample.svelte'
   import Control from './Control.svelte'
   import Kpi from './Kpi.svelte'
   import ChartView from './ChartView.svelte'
@@ -124,9 +127,9 @@
           format={(value) => format(value, element.shape)}
           formatComparison={(value) => format(value, element.shape)} />
       {:else if element.kind === 'chart'}
-        {@const series = element.series.map(entry => element.categories.map((_, position) => {
+        {@const series = element.series.map(entry => entry.values ?? element.categories.map((_, position) => {
           const outcome = evaluateAt(entry.expression, resolved.values, position)
-          return outcome.value ?? 0
+          return outcome.value ?? null
         }))}
         <ChartView chart={element} values={series} {rtl}
           format={(value) => format(value, element.shape)} />
@@ -135,6 +138,12 @@
         <DataTable table={element} {cell} {format} />
       {:else if element.kind === 'diagram'}
         <Diagram diagram={element} {rtl} />
+      {:else if element.kind === 'code'}
+        <CodeSample code={element.code} language={element.language} />
+      {:else if element.kind === 'story'}
+        <GraphicStory story={element} {locale} />
+      {:else if element.kind === 'sequence'}
+        <Sequence steps={element.steps} {locale} />
       {:else if element.kind === 'note'}
         <p class="vui_note" data-tone={element.tone}>{element.text}</p>
       {/if}
@@ -152,15 +161,26 @@
     </div>
   {/if}
 
+  {#if report.sources?.length}
+    <ul class="vui_sources" aria-label={locale.startsWith('ja') ? '出典' : 'Sources'}>
+      {#each report.sources as source}
+        <li><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if report.notes}
     <p class="vui_notes">{report.notes}</p>
   {/if}
 </section>
 
 <style>
+  .vui_sources { margin: 0; padding-inline-start: 1.25rem; color: var(--vui-muted); font-size: .875em; }
+  .vui_sources a { color: inherit; }
+  @media print { .vui_sources a::after { content: " (" attr(href) ")"; overflow-wrap: anywhere; } }
   .vui_report { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .vui_head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-  .vui_title { margin: 0; color: var(--vui-ink); font-size: 15px; font-weight: 650; line-height: 1.4; }
+  .vui_title { margin: 0; color: var(--vui-ink); font-family: Georgia, "Yu Mincho", serif; font-size: clamp(1.18rem, 2.25vw, 1.65rem); font-weight: 650; line-height: 1.45; }
   .vui_description { flex: 1 1 100%; margin: 0; color: var(--vui-muted); font-size: 12px; line-height: 18px; }
   .vui_streaming { margin: 0; color: var(--vui-muted); font-size: 11px; }
   .vui_reset {

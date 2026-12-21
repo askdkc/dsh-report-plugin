@@ -68,7 +68,9 @@ export function formatValue(value, shape = {}) {
   const format = shape.format ?? 'number'
   const digits = fractionDigitsOf(format)
   let text
-  if (format === 'currency') {
+  if (format === 'measured') {
+    text = formatterOf(locale, { maximumSignificantDigits: 17 }, 'measured').format(value)
+  } else if (format === 'currency') {
     const currency = shape.currency ?? DEFAULT_CURRENCY
     text = formatterOf(locale, {
       style: 'currency',

@@ -13,6 +13,8 @@ dsh plugin --profile web add ./dsh-report-plugin
 
 DSHを再起動すると、プラグインが回答の構成を扱う `dsh-report-writing` と、図表の記述方法を扱う `dsh-report-visuals` を登録します。対応する図表はチャットの回答内に表示されます。画面上部の虫眼鏡からレポートを開くと、拡大表示や書き出しができます。
 
+DSH 0.3.0-rc.4 に対応しています。対応バージョンは `engines.dsh`（`^0.2.3-alpha.3 || ^0.3.0-rc.4`）に記載しています。
+
 ## 操作できるレポート
 
 [動作確認の待ち時間を試算するレポート](examples/feedback-loop.html)をダウンロードしてブラウザで開くと、スライダーで回数と秒数を変えられます。[元のMarkdown](examples/feedback-loop.md)には、工程図と計算欄の記述例があります。
@@ -21,6 +23,20 @@ DSHを再起動すると、プラグインが回答の構成を扱う `dsh-repor
 
 - `wsr-workflow` には工程ごとの見出し（`label`）と手順の配列（`steps`）を持つ行をJSON配列で指定します。`highlight` に手順の番号（1から）を指定すると、その手順に枠が付きます。
 - `wsr-wait` には1日の確認回数（`checks`、0〜500）、1回の待ち時間（`seconds`、0〜60秒）、年間稼働日数（`days`、0〜366）を整数で指定します。
+
+## 調査値を入れて使うテンプレート
+
+回答は結論から始め、必要な箇所に `wsr-report` ブロックを置きます。モデルは `template` と値を選び、プラグインが図表や操作部を描画します。[実例：Base16 と Base64 の比較](examples/base-encoding.md) では、規格の値・計算結果・試算の仮定を分けています。
+
+| テンプレート | 表示 |
+|---|---|
+| `bar` / `line` | 分類別の棒グラフ／順序のある折れ線グラフ。複数系列と数値表に対応し、欠測値は `null` で指定できます。 |
+| `story` | 読んでいる段落に連動して棒グラフを切り替えます。すべての場面で目盛りを固定し、狭い画面や動きを抑える設定では場面を手動で選べます。[Base64 の作例](examples/encoding-story.md) |
+| `scale` | 数量と単価・倍率を変えると積を再計算します。 |
+| `code` | コードと出典をまとめて表示します。JavaScript、TypeScript、Python、Go、PHP、SQL、Bash、CSS、HTML/XML、JSON の構文を色分けします。 |
+| `sequence` | 手順を順に再生できます。一時停止・前後移動ができ、印刷では全手順を表示します。 |
+
+各テンプレートには `description` と `sources`（出典名と URL）を添えられます。DSH が読み込む[テンプレートの書式](skills/dsh-report-visuals/SKILL.md)に入力欄と記述例があります。
 
 ## 宣言的なレポート `wsr-report`
 
@@ -46,6 +62,8 @@ DSHを再起動すると、プラグインが回答の構成を扱う `dsh-repor
 ```
 
 要素は `kpi` / `chart` / `table` / `diagram` / `note` の5種類です。式は `+ - * / % ^` と限られた関数だけで、JavaScriptは実行しません。詳しい形と決めごとは [value-ui/README.md](value-ui/README.md) にまとめています。
+
+段落と図の連動には [The Pudding の Svelte Starter](https://github.com/the-pudding/svelte-starter/tree/403ce15081697be417815b4e71140e9cf83c0eff/src/components) の `Scrolly.svelte` とスクロール／静的表示のデモを DSH 向けに移植しています。[MIT ライセンス](licenses/pudding-svelte-starter.txt)
 
 ## ライセンス
 

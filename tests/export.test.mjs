@@ -96,7 +96,7 @@ test('incomplete or invalid widgets stay readable and diagram labels are escaped
   const open = '```wsr-wait\n{"checks":200,"seconds":5,"days":240}'
   const diagram = '```wsr-workflow\n[{"label":"<b>row</b>","steps":["<step>"]}]\n```'
   const html = exportChat([{ topic: 'Examples', report: [invalid, diagram, open].join('\n\n') }])
-  assert.doesNotMatch(html, /type="range"/)
+  assert.doesNotMatch(html.slice(0, html.indexOf('</main>')), /<input[^>]+type="range"/)
   assert.match(html, /<strong>&lt;b&gt;row&lt;\/b&gt;<\/strong>/)
   assert.match(html, /<li>&lt;step&gt;<\/li>/)
   assert.equal(html.match(/data-language="wsr-wait"/g).length, 2)
@@ -121,4 +121,10 @@ test('the bundled visual skill example exports an offline chart and preserves it
   assert.ok(html.includes('<wsr-interactive-report data-report="'))
   assert.ok(html.includes('<script>(function installReportElement()'))
   assert.ok(exportChat(sections, 'en', 'md').includes(report))
+})
+
+test('code-only exports stay readable without embedding the chart runtime', () => {
+  const html = exportChat([{topic:'Example',report:'```python\nprint("hello")\n```'}])
+  assert.ok(html.includes('<code data-language="python">print(&quot;hello&quot;)</code>'))
+  assert.ok(!html.includes('<script>(function installReportElement()'))
 })

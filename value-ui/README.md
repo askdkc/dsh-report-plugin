@@ -53,11 +53,30 @@ pnpm check      # svelte-check（型とマークアップ）
 | --- | --- |
 | `inputs` | `range` / `number` / `select` / `toggle`。どの種類も数値ひとつを式の名前空間に渡す |
 | `derived` | 名前 → `{expr, format?, unit?, currency?}`。宣言順は問わない |
-| `elements` | `kpi` / `chart` / `table` / `diagram` / `note` |
+| `elements` | `kpi` / `chart` / `table` / `diagram` / `note` / `code` / `story` / `sequence` |
 | `expr` | `+ - * / % ^`、括弧、`abs` など限られた関数だけ。JavaScript は実行しない |
 | `x` | `chart` の系列と `table` の列で、その位置（0 から）を指す |
-| `format` | `number` / `currency` / `percent` / `compact` |
+| `format` | `number` / `currency` / `percent` / `compact` / `measured` |
 | `assumptions` / `notes` | 前提と注記。本文ではなく要素の下にまとめて出る |
+| `sources` | 出典名と URL の配列。ブロックの下に表示する |
+
+## テンプレート
+
+調査値・比較・試算の多くは、`template` を指定した短い文書だけで表せる。入力欄や計算式をモデルに書かせず、値とラベルだけを渡す。
+
+```json
+{"template":"bar","title":"データ文字1字が表すビット数","unit":" bit","labels":["Base16","Base32","Base64"],"series":[{"name":"ビット数","values":[4,5,6]}],"sources":[{"label":"RFC 4648","url":"https://www.rfc-editor.org/rfc/rfc4648.html"}]}
+```
+
+| `template` | 内容 |
+| --- | --- |
+| `bar` / `line` | `labels` と `series`（`name` と `values`）。欠測値は `null`、0 はそのまま保持する |
+| `story` | `labels` と 2〜16 の `steps`（`label`、`detail`、`values`、任意の `symbols`）。読んでいる位置に合わせて図を切り替える |
+| `scale` | `quantityLabel`・`quantity`・`maxQuantity`・`rateLabel`・`rate`・`resultLabel` から数量 × 単価を試算する |
+| `code` | `language` と `code`。ローカルで構文を色分けする |
+| `sequence` | 2〜32 の `steps`（`label`、`detail`）。前後移動と再生ができる |
+
+テンプレートは `src/lib/templates.js` で検証し、通常の文書と同じ要素モデルに変換してから描く。
 
 文書は JSON Schema で検証してから描きます。未知の項目、範囲外の値、壊れた式、閉じない
 円グラフの系列などは、その要素だけが理由付きで表示され、残りは描かれます。

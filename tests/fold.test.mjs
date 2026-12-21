@@ -153,6 +153,70 @@ test('a real web_search call keeps its sources and answer', () => {
   assert.equal(entry.sources[0].title, 'A')
 })
 
+test('a DSH 0.3 multi-query web_search keeps every source field and the truncation flag', () => {
+  const sources = Array.from({ length: 10 }, (_, index) => ({
+    url: `https://example.com/${index}`,
+    title: `Result ${index}`,
+    snippet: `Excerpt ${index}`,
+    publishedAt: '2026-12-14',
+    summary: 'Model-only summary that presentation meta omits',
+  }))
+  const view = viewOf([
+    callEvent(1, 'c1', 'web_search', { queries: ['first query', 'second query'] }),
+    resultEvent(2, 'c1', TEXT, { sources, truncated: true }),
+  ])
+  const entry = view.entries[0]
+  assert.deepEqual(entry.queries, ['first query', 'second query'])
+  assert.equal(entry.truncated, true)
+  assert.equal(entry.sources.length, 10)
+  assert.deepEqual(entry.sources[9], {
+    url: 'https://example.com/9', title: 'Result 9', snippet: 'Excerpt 9', publishedAt: '2026-12-14',
+  })
+})
+
+test('parallel tool calls from DSH 0.3 settle by callId when results arrive out of order', () => {
+  const view = viewOf([
+    callEvent(1, 'c1', 'web_fetch', { url: 'https://example.com/a' }, 1_000),
+    callEvent(2, 'c2', 'web_search', { queries: ['second'] }, 1_001),
+    callEvent(3, 'c3', 'web_fetch', { url: 'https://example.com/c' }, 1_002),
+    resultEvent(4, 'c3', TEXT, { url: 'https://example.com/c', statusCode: 200, truncated: false }, 1_100),
+    resultEvent(5, 'c1', TEXT, { url: 'https://example.com/a', statusCode: 200, truncated: false }, 1_110),
+    resultEvent(6, 'c2', TEXT, {
+      sources: [{ url: 'https://example.com/b', title: 'B', snippet: 'found' }],
+      truncated: false,
+    }, 1_120),
+  ])
+  assert.equal(view.pending, 0)
+  assert.equal(view.entries.length, 3)
+  // Parallel results arrive in any order; the report keeps the requested order.
+  assert.deepEqual(view.entries.map(entry => entry.queries[0]), [
+    'https://example.com/a', 'second', 'https://example.com/c',
+  ])
+  assert.deepEqual(view.entries.map(entry => entry.kind), ['fetch', 'search', 'fetch'])
+  assert.equal(view.entries[1].sources[0].url, 'https://example.com/b')
+})
+
+test('a DSH 0.3 assistant message keeps only its text blocks', () => {
+  const event = {
+    seq: 2, time: 950, type: 'assistant/message', surfaceOp: 'append',
+    data: {
+      turn: 1, step: 1, stream: [],
+      message: {
+        role: 'assistant',
+        source: { kind: 'model', provider: 'kiokuko-opencode-go-3b4d84cc', model: 'deepseek-v4.1-flash' },
+        content: [
+          { type: 'reasoning', text: 'Private reasoning must not become report text.' },
+          { type: 'tool-call', id: 'call_1', name: 'web_search', arguments: '{"queries":["x"]}' },
+          { type: 'text', text: '## 結論\n\n表示される本文' },
+        ],
+      },
+    },
+  }
+  const view = viewOf([turnStartEvent(1, 1), userEvent(1, '調べて'), event])
+  assert.equal(view.sections[0].report, '## 結論\n\n表示される本文')
+  assert.deepEqual(view.sections[0].document.headings, [{ level: 2, text: '結論' }])
+})
+
 test('a real browse execute call records the page it drove', () => {
   const view = viewOf([
     callEvent(1, 'c1', 'mcp__browse__execute', {
@@ -345,9 +409,9 @@ test('a later turn keeps its own topic, answer and activity', () => {
   assert.equal(view.sections[1].entries.length, 1)
 })
 
-test('a version-3 checkpoint is refolded rather than trusted', () => {
+test('an older checkpoint is refolded rather than trusted', () => {
   // The registry compares `stateVersion`; a stale row must not reach this schema.
-  assert.equal(definition.stateVersion, 4)
+  assert.equal(definition.stateVersion, 5)
 })
 
 test('a report becomes a document with its own title, outline and citations', () => {
@@ -380,4 +444,10 @@ test('a report with no heading falls back to the prompt as its title', () => {
   ])
   assert.equal(view.sections[0].document.title, '調べて')
   assert.deepEqual(view.sections[0].document.headings, [])
+})
+
+test('a chart source counts as a citation once across the data and prose', () => {
+  const report = '~~~wsr-report\n{"template":"bar","sources":[{"label":"Standard","url":"https://example.org/doc"}]}\n~~~\nSee [more](https://example.org/doc).'
+  const view = viewOf([turnStartEvent(0,1), userEvent(1,'Compare'), assistantEvent(2,1,1,report)])
+  assert.deepEqual(view.sections[0].document.citations, [{url:'https://example.org/doc',title:'Standard'}])
 })

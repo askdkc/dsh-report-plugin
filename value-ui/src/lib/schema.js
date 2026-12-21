@@ -13,6 +13,7 @@
  * (`currency`, `percent`), and treating it as an assertion would reject valid
  * documents.
  */
+import { readTemplate } from './templates.js'
 import { DocumentProblem, readInputs, readDerived } from './model.js'
 
 /** Keywords this validator implements. */
@@ -439,6 +440,7 @@ const ELEMENT_TYPES = new Set(['kpi', 'chart', 'table', 'diagram', 'note'])
  * @returns {object} the report document.
  */
 export function readReportDocument(data) {
+  if (data && Object.hasOwn(data, 'template')) return readTemplate(data, validate)
   const error = validate(data, REPORT_SCHEMA)
   if (error !== undefined) {
     throw new DocumentProblem('document/schema', `レポートの形式が正しくありません: ${error}`)

@@ -14,6 +14,9 @@
 /** Locale namespace owned by this plugin. */
 const NS = 'webSearchReport'
 
+// The client registers the bundled renderer once; exports can then typeset code statically.
+let syntax
+
 /** Projection key the Host registers and this screen reads. */
 const KEY = 'webSearchReport'
 
@@ -400,6 +403,9 @@ function readReport(value) {
       if (typeof source.url === 'string') pages.add(source.url)
     }
   }
+  for (const section of sections) {
+    for (const source of section.document?.citations ?? []) pages.add(source.url)
+  }
   return { sections, entries, pending, sites, sources: pages.size }
 }
 
@@ -582,7 +588,9 @@ function markdownToHtml(markdown, scope, outline) {
         index += 1
       }
       index += 1
-      out.push(`<pre><code${language === '' ? '' : ` data-language="${escapeHtml(language)}"`}>${escapeHtml(body.join('\n'))}</code></pre>`)
+      const source = body.join('\n')
+      const rendered = syntax?.highlight(source, language) ?? escapeHtml(source)
+      out.push(`<pre><code${language === '' ? '' : ` data-language="${escapeHtml(language)}"`}>${rendered}</code></pre>`)
       continue
     }
 
@@ -683,9 +691,9 @@ function sourcePages(citations, entries) {
 }
 
 /** The numbered references of one document, in citation order. */
-function referencesHtml(t, scope, entries) {
+function referencesHtml(t, scope, entries, documentCitations) {
   const citations = Array.from(citationNumbers, ([url, { title }]) => ({ url, title }))
-  const pages = sourcePages(citations, entries)
+  const pages = sourcePages([...citations, ...documentCitations], entries)
   if (!pages.length) return ''
   const rows = pages.map((source, index) => {
     const label = escapeHtml(labelOf(source))
@@ -723,7 +731,7 @@ function exportSection(section, index, t) {
       <header class="byline"><span class="assistant-mark" aria-hidden="true"></span><strong>${escapeHtml(t('report.assistant'))}</strong>${when ? `<span class="dateline">${escapeHtml(when)}</span>` : ''}</header>
       ${contentsHtml(outline, t)}
       <div class="prose wsr_answer">${body}</div>
-      ${referencesHtml(t, index + 1, section.entries ?? [])}
+      ${referencesHtml(t, index + 1, section.entries ?? [], section.document?.citations ?? [])}
     </div>
   </article>`
 }
@@ -826,9 +834,23 @@ th { background: var(--soft); }
 .document-actions button { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 ${ANSWER_STYLE}
 ${crystalControls('.document-actions > :is(a, button), .contents summary, .wsr_sources > summary', '.document-actions button')}
+${syntax?.tokenColors ?? ''}
 @page {
   size: A4; margin: 17mm 19mm 20mm;
   @bottom-right { content: counter(page) " / " counter(pages); color: #56595c; font: 9pt system-ui, sans-serif; }
+}
+/* Let interactive figures use the page width while keeping the prose readable. */
+@media screen {
+  main:has(wsr-interactive-report) { max-width:64rem; }
+  main:has(wsr-interactive-report) .session { display:flex; align-items:center; gap:.6rem 1rem; flex-wrap:wrap; }
+  main:has(wsr-interactive-report) .session h1 { font-size:.95rem; }
+  main:has(wsr-interactive-report) .document-actions { margin:0; margin-inline-start:auto; }
+  .exchange:has(wsr-interactive-report) .user-message { width:auto; max-width:100%; margin-inline:0; }
+  .exchange:has(wsr-interactive-report) :is(.speaker,.byline) { display:none; }
+  .exchange:has(wsr-interactive-report) .bubble { padding:0; background:none; font:650 clamp(1.7rem,4vw,3rem)/1.28 Georgia,"Yu Mincho",serif; letter-spacing:-.035em; }
+  .exchange:has(wsr-interactive-report) .wsr_answer { max-inline-size:none; }
+  .exchange:has(wsr-interactive-report) .report-group > :is(p,ul,ol) { max-inline-size:70ch; }
+  .exchange:has(wsr-interactive-report) .report-group:first-child > p:first-child { font:1.12rem/1.85 Georgia,"Yu Mincho",serif; margin-bottom:1.75rem; }
 }
 @media print {
   :root { color-scheme: light; --paper: #fff; --ink: #202123; --muted: #515256; --line: #c9cbcd; --soft: #f4f4f4; --mark: #252525; --mark-ink: #fff; }
@@ -842,8 +864,9 @@ ${crystalControls('.document-actions > :is(a, button), .contents summary, .wsr_s
   .bubble { padding: 0 0 3mm; background: none; border-radius: 0; border-bottom: 1pt solid var(--ink); font: bold 20pt/1.25 system-ui, sans-serif; }
   .reply { margin-top: 4mm; }
   .report-group { break-inside: avoid-page; }
-  .report-group:has(tr:nth-child(n+9), li:nth-child(n+9), p:nth-of-type(n+5)) { break-inside: auto; }
+  .report-group:has(wsr-interactive-report ~ wsr-interactive-report, tr:nth-child(n+9), li:nth-child(n+9), p:nth-of-type(n+5)) { break-inside: auto; }
   .byline, .user-message, .wsr_sources summary, h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+  wsr-interactive-report { break-inside: avoid-page; }
   .wsr_answer, .wsr_answer:is(:lang(ja), :lang(zh)) { max-inline-size: none; }
   .wsr_answer :is(h1,h2) { margin-top: 1.15em; font-size: 15pt; }
   .wsr_answer a[target="_blank"]:not(:has(img)) { padding: 0; color: var(--ink); background: none; }
@@ -923,7 +946,7 @@ function createPlugin(require) {
   const h = React.createElement
   const Fragment = React.Fragment
   // Keep host Markdown functionality, including code copy, math, and file links.
-  const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
+  const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives/client')
 
   /** One cited page: its link, its site, its date, and the provider's excerpt. */
   function SourceRow({ source, t }) {
@@ -1188,7 +1211,7 @@ function createPlugin(require) {
   return {
     inject: ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight'],
     apply(ctx) {
-      installReportElement()
+      syntax = installReportElement()
       for (const key of ['wsr-report', 'wsr-workflow', 'wsr-wait']) {
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
           name: 'conversation.chat.markdown.fence', key, id: TAB_ID + '/' + key, locale: NS,

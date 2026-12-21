@@ -1,0 +1,2 @@
+# The bundler emits multiline string literals with significant trailing whitespace.
+report-client.js linguist-generated=true whitespace=-blank-at-eol

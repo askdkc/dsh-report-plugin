@@ -13,7 +13,8 @@
     "check": "svelte-check --fail-on-warnings --output human"
   },
   "dependencies": {
-    "echarts": "^6.1.0"
+    "echarts": "^6.1.0",
+    "highlight.js": "11.11.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

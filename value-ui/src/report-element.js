@@ -1,5 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte'
 import ReportView from './components/ReportView.svelte'
+import { highlight } from './lib/highlight.js'
+import tokenColors from './code-colors.css?inline'
 import { readReportDocument } from './lib/schema.js'
 
 /** Each embedded report owns its controls, styles and chart lifecycle. */
@@ -35,3 +37,5 @@ export function register(styles) {
     }
   })
 }
+
+export { highlight, tokenColors }
