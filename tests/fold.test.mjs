@@ -13,24 +13,26 @@ import * as plugin from '../index.js'
 
 /** Load the module and capture the definition it registers. */
 async function loadDefinition() {
-  const captured = { skills: [] }
+  const captured = { skills: [], tools: [], sections: [] }
   const ctx = {
     sessionProjections: { register: async definition => { captured.definition = definition } },
     skills: { register: skill => captured.skills.push(skill) },
-    systemPrompt: { section: section => { captured.section = section } },
+    systemPrompt: { section: section => { captured.sections.push(section) } },
+    tools: { register: tool => { captured.tools.push(tool) } },
   }
   await plugin.apply(ctx)
   return captured
 }
 
-const { definition, section, skills } = await loadDefinition()
+const { definition, sections, skills } = await loadDefinition()
+const answers = sections.find(section => section.name === 'web-search-report:answers')
 
 test('loading the plugin gives DSH conditional report guidance', () => {
-  assert.equal(section?.name, 'web-search-report:answers')
-  assert.match(section.text, /report/i)
-  assert.match(section.text, /simple questions/i)
-  assert.equal(section.text, skills[0].content)
-  assert.match(section.text, /dsh-report-visuals/)
+  assert.equal(answers?.name, 'web-search-report:answers')
+  assert.match(answers.text, /report/i)
+  assert.match(answers.text, /simple questions/i)
+  assert.equal(answers.text, skills[0].content)
+  assert.match(answers.text, /dsh-report-visuals/)
   assert.match(skills[1].content, /wsr-report/)
   assert.match(skills[1].content, /wsr-wait/)
 })
@@ -411,7 +413,64 @@ test('a later turn keeps its own topic, answer and activity', () => {
 
 test('an older checkpoint is refolded rather than trusted', () => {
   // The registry compares `stateVersion`; a stale row must not reach this schema.
-  assert.equal(definition.stateVersion, 5)
+  assert.equal(definition.stateVersion, 6)
+})
+
+test('a local Firecrawl search becomes a search entry with its sources', () => {
+  // `firecrawl_search` publishes the same meta shape as `web_search`.
+  const view = viewOf([
+    callEvent(1, 'c1', 'firecrawl_search', { query: 'deepseek harness', limit: 2 }),
+    resultEvent(2, 'c1', TEXT, {
+      sources: [
+        { url: 'https://example.com/a', title: 'A', snippet: 'first' },
+        { url: 'https://example.com/b', title: 'B' },
+      ],
+      truncated: false,
+    }),
+  ])
+  assert.equal(view.entries.length, 1)
+  const entry = view.entries[0]
+  assert.equal(entry.kind, 'search')
+  assert.deepEqual(entry.queries, ['deepseek harness'])
+  assert.deepEqual(entry.sources, [
+    { url: 'https://example.com/a', title: 'A', snippet: 'first' },
+    { url: 'https://example.com/b', title: 'B' },
+  ])
+  assert.equal(entry.truncated, false)
+})
+
+test('a local Firecrawl scrape becomes a fetch entry with its final URL and status', () => {
+  // `firecrawl_scrape` publishes the same meta shape as `web_fetch`.
+  const view = viewOf([
+    callEvent(1, 'c1', 'firecrawl_scrape', { url: 'https://example.com/start' }),
+    resultEvent(2, 'c1', TEXT, { url: 'https://example.com/final', statusCode: 200, truncated: true }),
+  ])
+  assert.equal(view.entries.length, 1)
+  const entry = view.entries[0]
+  assert.equal(entry.kind, 'fetch')
+  assert.deepEqual(entry.queries, ['https://example.com/start'])
+  assert.deepEqual(entry.sources, [{ url: 'https://example.com/final', status: 200 }])
+  assert.equal(entry.truncated, true)
+})
+
+test('a failed local Firecrawl call is recorded with its error code', () => {
+  const view = viewOf([
+    callEvent(1, 'c1', 'firecrawl_search', { query: 'deepseek harness' }),
+    failedResultEvent(2, 'c1', 'FIRECRAWL_UNAVAILABLE'),
+  ])
+  assert.equal(view.entries.length, 1)
+  assert.equal(view.entries[0].kind, 'search')
+  assert.equal(view.entries[0].error, 'FIRECRAWL_UNAVAILABLE')
+})
+
+test('a local Firecrawl call still waiting keeps its pending count', () => {
+  const running = foldAll([callEvent(1, 'c1', 'firecrawl_scrape', { url: 'https://example.com' })])
+  assert.equal(definition.wire.view(running).pending, 1)
+  const settled = definition.apply(running, resultEvent(2, 'c1', TEXT, {
+    url: 'https://example.com', statusCode: 200, truncated: false,
+  }))
+  assert.equal(definition.wire.view(settled).pending, 0)
+  assert.equal(definition.wire.view(settled).entries.length, 1)
 })
 
 test('a report becomes a document with its own title, outline and citations', () => {

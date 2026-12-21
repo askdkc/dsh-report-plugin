@@ -13,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "firecrawl.js",
     "value-ui/src/lib/parser.js",
     "report-client.js",
     "skills/*/SKILL.md",

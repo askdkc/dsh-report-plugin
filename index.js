@@ -1,4 +1,5 @@
 import { scanMessage } from './value-ui/src/lib/parser.js'
+import { createFirecrawlTools } from './firecrawl.js'
 import { readFile } from 'node:fs/promises'
 
 /**
@@ -57,17 +58,19 @@ const WEB_TOOLS = {
     queries(raw) {
       return Array.isArray(raw.queries) ? raw.queries : []
     },
-    sources(data) {
-      const meta = isRecord(data.meta) ? data.meta : undefined
-      if (meta === undefined || !Array.isArray(meta.sources)) return []
-      return meta.sources.map(readSource).filter(source => source !== undefined)
+    sources: searchMetaSources,
+    answer: searchMetaAnswer,
+    truncated: searchMetaTruncated,
+  },
+  /** The local Firecrawl search tool this plugin registers, with one query per call. */
+  firecrawl_search: {
+    kind: 'search',
+    queries(raw) {
+      const query = boundedText(raw.query, MAX_QUERY_CHARS)
+      return query === undefined ? [] : [query]
     },
-    answer(data) {
-      return isRecord(data.meta) ? boundedText(data.meta.answer, MAX_ANSWER_CHARS) : undefined
-    },
-    truncated(data) {
-      return isRecord(data.meta) && data.meta.truncated === true
-    },
+    sources: searchMetaSources,
+    truncated: searchMetaTruncated,
   },
   /** The host's own fetch tool; its result names the final URL and the status. */
   web_fetch: {
@@ -76,18 +79,18 @@ const WEB_TOOLS = {
       const url = boundedText(raw.url, MAX_URL_CHARS)
       return url === undefined ? [] : [url]
     },
-    sources(data) {
-      const meta = isRecord(data.meta) ? data.meta : undefined
-      const url = meta === undefined ? undefined : boundedText(meta.url, MAX_URL_CHARS)
-      if (url === undefined) return []
-      return [{
-        url,
-        ...readStatus(meta) === undefined ? {} : { status: readStatus(meta) },
-      }]
+    sources: fetchMetaSources,
+    truncated: fetchMetaTruncated,
+  },
+  /** The local Firecrawl scrape tool this plugin registers; it reports the same meta as a fetch. */
+  firecrawl_scrape: {
+    kind: 'fetch',
+    queries(raw) {
+      const url = boundedText(raw.url, MAX_URL_CHARS)
+      return url === undefined ? [] : [url]
     },
-    truncated(data) {
-      return isRecord(data.meta) && data.meta.truncated === true
-    },
+    sources: fetchMetaSources,
+    truncated: fetchMetaTruncated,
   },
   /** Browser automation: the code names the tab and URL it drives. */
   'mcp__browse__execute': {
@@ -128,6 +131,40 @@ function isRecord(value) {
 /** Read a bounded string, or undefined for any other value. */
 function boundedText(value, max) {
   return typeof value === 'string' && value.length > 0 ? value.slice(0, max) : undefined
+}
+
+/** Sources reported by a search tool's result metadata. */
+function searchMetaSources(data) {
+  const meta = isRecord(data.meta) ? data.meta : undefined
+  if (meta === undefined || !Array.isArray(meta.sources)) return []
+  return meta.sources.map(readSource).filter(source => source !== undefined)
+}
+
+/** Whether a search result was reported as cut. */
+function searchMetaTruncated(data) {
+  return isRecord(data.meta) && data.meta.truncated === true
+}
+
+/** The optional answer attached to a search result. */
+function searchMetaAnswer(data) {
+  return isRecord(data.meta) ? boundedText(data.meta.answer, MAX_ANSWER_CHARS) : undefined
+}
+
+/** The final URL and status reported by a fetch tool's result metadata. */
+function fetchMetaSources(data) {
+  const meta = isRecord(data.meta) ? data.meta : undefined
+  const url = meta === undefined ? undefined : boundedText(meta.url, MAX_URL_CHARS)
+  if (url === undefined) return []
+  const status = readStatus(meta)
+  return [{
+    url,
+    ...status === undefined ? {} : { status },
+  }]
+}
+
+/** Whether a fetch result was reported as truncated. */
+function fetchMetaTruncated(data) {
+  return isRecord(data.meta) && data.meta.truncated === true
 }
 
 /** The HTTP status of one `web_fetch` result, when the provider reported one. */
@@ -600,16 +637,26 @@ function parseView(value) {
 /** The unit the registry drives over every committed session event. */
 const definition = {
   key: KEY,
-  // Version 5 orders activity entries by call time for parallel tool calls.
-  // An older checkpoint is discarded on mismatch and refolded.
-  stateVersion: 5,
+  // Version 6 adds the local Firecrawl tools. An older checkpoint is discarded
+  // on mismatch and refolded, so earlier Firecrawl calls join the report too.
+  stateVersion: 6,
   stateSchema: { parse: parseState },
   init: () => ({ turn: 0, entries: [], pending: {}, topics: {}, answers: {}, at: {} }),
   apply: fold,
   wire: { viewSchema: { parse: parseView }, view, summary: false },
 }
 
-const skillNames = ['dsh-report-writing', 'dsh-report-visuals']
+const skillNames = ['dsh-report-writing', 'dsh-report-visuals', 'dsh-research-workflow']
+
+/**
+ * Always-visible pointer that routes research requests to the bundled
+ * research-workflow skill. The procedure loads on demand, so the system
+ * prompt keeps only the trigger instead of the whole manual.
+ */
+const RESEARCH_PROMPT = [
+  'Research requests (for example 調べて, 調査して, リサーチして): when the user asks you to research, investigate, fact-check, compare or verify something that needs external sources, load the `dsh-research-workflow` skill before searching or answering, and follow it.',
+  'Do not load it for trivial questions or ordinary local code reading; the requested format and language still take precedence.',
+].join(' ')
 
 async function readReportSkill(name) {
   const file = new URL(`./skills/${name}/SKILL.md`, import.meta.url)
@@ -618,16 +665,20 @@ async function readReportSkill(name) {
   return { name, description, content, source: 'bundled' }
 }
 
-export const inject = ['sessionProjections', 'systemPrompt', 'skills']
+export const inject = ['sessionProjections', 'systemPrompt', 'skills', 'tools']
 
 /**
- * Register the report unit on this plugin's fiber.
+ * Register the report unit and the local Firecrawl tools on this plugin's fiber.
  * @param {object} ctx - owning plugin context.
+ * @param {object} [config] - optional plugin config; `firecrawl.baseURL`,
+ *   `firecrawl.apiKey`, and `firecrawl.timeoutMs` override the defaults.
  * @returns {Promise<void>} when the unit is ready.
  */
-export async function apply(ctx) {
+export async function apply(ctx, config = {}) {
   const skills = await Promise.all(skillNames.map(readReportSkill))
   for (const skill of skills) ctx.skills.register(skill)
   ctx.systemPrompt.section({ name: 'web-search-report:answers', order: 200, text: skills[0].content })
+  ctx.systemPrompt.section({ name: 'web-search-report:research', order: 201, text: RESEARCH_PROMPT })
+  for (const tool of createFirecrawlTools(config)) ctx.tools.register(tool)
   await ctx.sessionProjections.register(definition)
 }

@@ -11,7 +11,7 @@ git clone https://github.com/askdkc/dsh-report-plugin.git
 dsh plugin --profile web add ./dsh-report-plugin
 ```
 
-DSHを再起動すると、プラグインが回答の構成を扱う `dsh-report-writing` と、図表の記述方法を扱う `dsh-report-visuals` を登録します。対応する図表はチャットの回答内に表示されます。画面上部の虫眼鏡からレポートを開くと、拡大表示や書き出しができます。
+DSHを再起動すると、プラグインが回答の構成を扱う `dsh-report-writing`、図表の記述方法を扱う `dsh-report-visuals`、調査の進め方を扱う `dsh-research-workflow` を登録します。対応する図表はチャットの回答内に表示されます。画面上部の虫眼鏡からレポートを開くと、拡大表示や書き出しができます。
 
 DSH 0.3.0-rc.4 に対応しています。対応バージョンは `engines.dsh`（`^0.2.3-alpha.3 || ^0.3.0-rc.4`）に記載しています。
 
@@ -64,6 +64,37 @@ DSH 0.3.0-rc.4 に対応しています。対応バージョンは `engines.dsh`
 要素は `kpi` / `chart` / `table` / `diagram` / `note` の5種類です。式は `+ - * / % ^` と限られた関数だけで、JavaScriptは実行しません。詳しい形と決めごとは [value-ui/README.md](value-ui/README.md) にまとめています。
 
 段落と図の連動には [The Pudding の Svelte Starter](https://github.com/the-pudding/svelte-starter/tree/403ce15081697be417815b4e71140e9cf83c0eff/src/components) の `Scrolly.svelte` とスクロール／静的表示のデモを DSH 向けに移植しています。[MIT ライセンス](licenses/pudding-svelte-starter.txt)
+
+## ローカル Firecrawl で検索・取得する
+
+ローカルで動く [Firecrawl](https://github.com/firecrawl/firecrawl) に接続し、モデルが次のツールを使えるようにします。
+
+| ツール | 動作 |
+|---|---|
+| `firecrawl_search` | 検索語（`query`）を `/v1/search` に渡し、URL・タイトル・短い抜粋を返します。件数は `limit`（1〜10、既定5）で指定できます。 |
+| `firecrawl_scrape` | URL を `/v1/scrape` に渡し、本文を Markdown で返します。長いページは4万文字で打ち切ります。 |
+
+どちらの呼び出しも、通常のウェブ調査と同じくレポートの検索・取得エントリに残り、出典として参照できます。DSH 標準の `web_search` / `web_fetch` は置き換えません。
+
+接続先は既定で `http://localhost:3002` です。変えるときは環境変数 `FIRECRAWL_API_URL` か、プラグイン設定の `firecrawl.baseURL` を指定します。認証が必要な場合は `FIRECRAWL_API_KEY`（または `firecrawl.apiKey`）を設定すると `Authorization: Bearer` を送ります。通信のタイムアウトは既定で60秒で、`firecrawl.timeoutMs` で変更できます。
+
+対応する操作は検索と1ページの取得です。クロールやサイトマップの取得は含みません。
+
+プラグイン設定の例（プロファイルの `cordis.patch.yml`）:
+
+```yaml
+- id: web-search-report
+  name: '@local/web-search-report'
+  config:
+    firecrawl:
+      baseURL: http://localhost:3002
+```
+
+## 調査を頼まれたときの手順
+
+調査・リサーチ・事実確認・比較検証を頼まれると、DSHは `dsh-research-workflow` を読み込み、その手順で進めます。依頼の目的と論点を分解することから始め、提供されたURLの原文確認、Firecrawlなどによる情報収集、一次資料の精読、根拠の整理、反証と例外の調査、出典と数値の再検証を経て報告します。取得に失敗したときは別の手段を試し、確認できた範囲と未確認事項を分けて示します。
+
+手順書は[スキル本文](skills/dsh-research-workflow/SKILL.md)にあります。Firecrawlの利用可能な機能は環境ごとに確認し、このプラグインの `firecrawl_search` / `firecrawl_scrape` が使えない場合は `web_search` / `web_fetch` やブラウザなど別の取得手段に切り替えます。
 
 ## ライセンス
 
