@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="A2UI surfaces">
+  <rect x="4.5" y="6.5" width="27" height="23" rx="5" fill="none" stroke="#247bbf" stroke-width="2"/>
+  <rect x="9" y="11" width="9" height="6" rx="1.5" fill="#247bbf" opacity="0.9"/>
+  <path d="M21 12.5h5.5M21 16h4" fill="none" stroke="#247bbf" stroke-width="2" stroke-linecap="round"/>
+  <rect x="9" y="21" width="11" height="4.5" rx="2.25" fill="none" stroke="#247bbf" stroke-width="2"/>
+  <circle cx="26.2" cy="23.2" r="2.3" fill="#247bbf"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "A2UI surfaces",
+    "description": "Renders A2UI v1.0 agent interfaces as interactive Svelte components inside chat answers. An `a2ui` code block in a reply becomes cards, text, and validated inputs; button actions return to the conversation."
+  }
+}
