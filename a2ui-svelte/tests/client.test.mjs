@@ -50,16 +50,35 @@ function loadBundle() {
 }
 
 function fakeReact() {
-  const effects = []
-  const refs = []
+  // One fence instance, with one hook of each kind. Commit refs before effects.
+  const ref = { current: null }
+  let callback, callbackDeps, effectDeps, pending, cleanup
+  const changed = (prev, next) => !prev || !next || prev.length !== next.length
+    || next.some((value, i) => !Object.is(value, prev[i]))
   return {
-    effects,
-    refs,
+    render(Fence, props, host) {
+      const result = Fence(props)
+      ref.current = null
+      if (result?.props?.ref) result.props.ref.current = host
+      if (pending) {
+        cleanup?.()
+        cleanup = pending()
+        pending = undefined
+      }
+      return result
+    },
     React: {
       createElement(type, props, ...children) { return { type, props: props ?? {}, children } },
-      useRef() { const ref = { current: null }; refs.push(ref); return ref },
-      useCallback(fn) { return fn },
-      useEffect(fn) { effects.push(fn) },
+      useRef() { return ref },
+      useCallback(fn, deps) {
+        if (changed(callbackDeps, deps)) callback = fn
+        callbackDeps = deps
+        return callback
+      },
+      useEffect(fn, deps) {
+        if (changed(effectDeps, deps)) pending = fn
+        effectDeps = deps
+      },
     },
   }
 }
@@ -93,16 +112,27 @@ test('the bundle defines the surface element and registers the a2ui fence layer'
   assert.equal(registrations[0].options.id, '@local/a2ui-svelte/a2ui')
 })
 
-test('streaming shows the code block and a settled fence becomes the surface element', () => {
-  const api = loadBundle()
-  const { registrations } = mountPlugin(api)
+test('settling a streaming fence binds actions in the same session and detaches on resume', async () => {
+  const { registrations, react, prompts } = mountPlugin(loadBundle())
   const Fence = registrations[0].component
-  const streaming = Fence({ code: '{"x":1}', streaming: true, children: 'CODE', sessionId: 's1' })
-  assert.equal(streaming, 'CODE')
-  const settled = Fence({ code: '{"x":1}', streaming: false, children: 'CODE', sessionId: 's1' })
+  const props = { code: '{"x":1}', children: 'CODE', sessionId: 's1' }
+  const host = { setAttribute() {} }
+  assert.equal(react.render(Fence, { ...props, streaming: true }), 'CODE')
+  const settled = react.render(Fence, { ...props, streaming: false }, host)
   assert.equal(settled.type, 'a2ui-svelte-surface')
-  assert.equal(settled.props['data-a2ui'], '{"x":1}')
-  assert.equal(typeof settled.props.ref, 'object')
+  assert.equal(settled.props['data-a2ui'], props.code)
+  assert.equal(typeof host.onAction, 'function')
+  await host.onAction({ name: 'hello' })
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].sessionId, 's1')
+  assert.equal(prompts[0].mode, 'queue')
+
+  react.render(Fence, { ...props, streaming: true })
+  assert.equal(host.onAction, null)
+  const next = { setAttribute() {} }
+  react.render(Fence, { ...props, streaming: false }, next)
+  await next.onAction({ name: 'again' })
+  assert.equal(prompts.length, 2)
 })
 
 test('a button action becomes a queued user message in the open session', async () => {
@@ -110,9 +140,7 @@ test('a button action becomes a queued user message in the open session', async 
   const react = fakeReact()
   const { registrations, prompts } = mountPlugin(api, react)
   const host = { attrs: {}, setAttribute(name, value) { this.attrs[name] = value } }
-  const settled = registrations[0].component({ code: '{}', streaming: false, children: 'CODE', sessionId: 'session-123' })
-  settled.props.ref.current = host
-  for (const effect of react.effects) effect()
+  react.render(registrations[0].component, { code: '{}', streaming: false, children: 'CODE', sessionId: 'session-123' }, host)
   assert.equal(typeof host.onAction, 'function')
   await host.onAction({ name: 'hello', userMessage: 'Hi there', context: { name: 'Ada', n: 2 } })
   assert.equal(prompts.length, 1)
@@ -137,9 +165,7 @@ test('a refused action message surfaces the host error', async () => {
   const { registrations, remote } = mountPlugin(api, react)
   remote.session.prompt = async () => ({ ok: false, error: { message: 'session is read-only' } })
   const host = { setAttribute() {} }
-  const settled = registrations[0].component({ code: '{}', streaming: false, children: 'CODE', sessionId: 's' })
-  settled.props.ref.current = host
-  for (const effect of react.effects) effect()
+  react.render(registrations[0].component, { code: '{}', streaming: false, children: 'CODE', sessionId: 's' }, host)
   await assert.rejects(host.onAction({ name: 'x', context: {} }), /session is read-only/)
 })
 

@@ -48,7 +48,7 @@ function createA2uiPlugin(require) {
       host.onAction = sendAction
       host.setAttribute('lang', document.documentElement.lang || navigator.language || 'en')
       return () => { host.onAction = null }
-    }, [sendAction])
+    }, [sendAction, streaming])
 
     if (streaming) return children
     return h('a2ui-svelte-surface', { ref: hostRef, 'data-a2ui': code })
